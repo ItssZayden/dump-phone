@@ -1,0 +1,14 @@
+plugins {
+    id 'com.android.library'
+}
+
+// SumiFlow, Onde's reader: EPUB books and manga scans (CBZ or folders of images).
+android {
+    namespace 'ch.dumbphone.sumiflow'
+    configureAndroid(it)
+}
+
+dependencies {
+    implementation project(':core')
+    implementation project(':ui')
+}

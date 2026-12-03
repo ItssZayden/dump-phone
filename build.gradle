@@ -1,0 +1,19 @@
+buildscript {
+    repositories {
+        google()
+        mavenCentral()
+    }
+    dependencies {
+        classpath 'com.android.tools.build:gradle:8.13.0'
+    }
+}
+
+// Shared Android settings: one place for the SDK levels every module targets.
+ext.configureAndroid = { android ->
+    android.compileSdk 36
+    android.compileSdkMinor 1
+    android.buildToolsVersion '36.1.0'
+    android.defaultConfig.minSdk 19
+    android.compileOptions.sourceCompatibility JavaVersion.VERSION_1_8
+    android.compileOptions.targetCompatibility JavaVersion.VERSION_1_8
+}

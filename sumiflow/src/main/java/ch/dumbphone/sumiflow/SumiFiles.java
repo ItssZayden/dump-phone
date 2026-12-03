@@ -1,0 +1,56 @@
+package ch.dumbphone.sumiflow;
+
+import android.os.Environment;
+import ch.dumbphone.core.reader.ReadingLog;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.OutputStream;
+
+/** Where SumiFlow's books, manga and reading log live on the SD card. */
+public final class SumiFiles {
+    private SumiFiles() {}
+
+    static File books() {
+        return new File(Environment.getExternalStorageDirectory(), "Books");
+    }
+
+    static File manga() {
+        return new File(Environment.getExternalStorageDirectory(), "Manga");
+    }
+
+    /** The reading log, also read by Onde's journal. */
+    public static File log() {
+        return new File(Environment.getExternalStorageDirectory(), ReadingLog.FILE);
+    }
+
+    /** KOReader's notes about a book: "Title.sdr/metadata.epub.lua" next to "Title.epub". */
+    static File koreaderSidecar(File epub) {
+        String name = epub.getName();
+        String bare = name.substring(0, name.lastIndexOf('.'));
+        return new File(epub.getParentFile(), bare + ".sdr/metadata.epub.lua");
+    }
+
+    /** Closes an archive that was only read; nothing is lost if closing fails. */
+    static void close(java.io.Closeable open) {
+        if (open != null) closeOpen(open);
+    }
+
+    private static void closeOpen(java.io.Closeable open) {
+        try {
+            open.close();
+        } catch (IOException ignored) {
+            // it was only read
+        }
+    }
+
+    /** Adds to the end of the file; a full or missing card only loses this line. */
+    static void append(File file, String text) {
+        file.getParentFile().mkdirs();
+        try (OutputStream out = new FileOutputStream(file, true)) {
+            out.write(text.getBytes("UTF-8"));
+        } catch (IOException ignored) {
+            // the reading goes on; only its statistics miss this stretch
+        }
+    }
+}

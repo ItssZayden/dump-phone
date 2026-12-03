@@ -1,0 +1,14 @@
+plugins {
+    id 'com.android.library'
+}
+
+// The reading journal, shown as the "Lecture" tab of Onde (the player app).
+android {
+    namespace 'ch.dumbphone.journal'
+    configureAndroid(it)
+}
+
+dependencies {
+    implementation project(':core')
+    implementation project(':ui')
+}

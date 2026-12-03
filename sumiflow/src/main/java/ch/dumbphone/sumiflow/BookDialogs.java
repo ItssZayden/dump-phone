@@ -1,0 +1,67 @@
+package ch.dumbphone.sumiflow;
+
+import android.app.AlertDialog;
+import android.content.Context;
+import android.widget.EditText;
+import ch.dumbphone.core.reader.TocEntry;
+import ch.dumbphone.ui.Palette;
+import ch.dumbphone.ui.Ui;
+import java.util.List;
+
+/** The lists the reader's menu opens: table of contents, bookmarks, search box and results. */
+final class BookDialogs {
+    interface Pick {
+        void at(int index);
+    }
+
+    interface Query {
+        void typed(String words);
+    }
+
+    private BookDialogs() {}
+
+    /** A list with the current item ticked; choosing an item closes it. */
+    static void choose(Context context, String title, String[] items, int current, Pick pick) {
+        new AlertDialog.Builder(context, Palette.dialogTheme())
+                .setTitle(title)
+                .setSingleChoiceItems(items, current, (d, which) -> {
+                    d.dismiss();
+                    pick.at(which);
+                })
+                .show();
+    }
+
+    /** Entries under a heading are indented. */
+    static String[] contents(List<TocEntry> toc) {
+        String[] lines = new String[toc.size()];
+        for (int i = 0; i < lines.length; i++) lines[i] = indent(toc.get(i).depth) + toc.get(i).title;
+        return lines;
+    }
+
+    private static String indent(int depth) {
+        StringBuilder spaces = new StringBuilder();
+        for (int i = 0; i < depth; i++) spaces.append("    ");
+        return spaces.toString();
+    }
+
+    /** "Go there" or "delete" for one bookmark. */
+    static void bookmark(Context context, String label, Runnable go, Runnable delete) {
+        new AlertDialog.Builder(context, Palette.dialogTheme())
+                .setTitle(label)
+                .setPositiveButton("Y aller", (d, w) -> go.run())
+                .setNegativeButton("Supprimer", (d, w) -> delete.run())
+                .show();
+    }
+
+    static void askWords(Context context, Query query) {
+        AlertDialog.Builder dialog = new AlertDialog.Builder(context, Palette.dialogTheme());
+        final EditText field = Ui.dialogField(dialog);
+        field.setSingleLine(true);
+        field.setHint("Mot ou expression");
+        dialog.setTitle("Chercher dans le livre")
+                .setView(field)
+                .setPositiveButton("Chercher", (d, w) -> query.typed(field.getText().toString().trim()))
+                .setNegativeButton("Annuler", null)
+                .show();
+    }
+}

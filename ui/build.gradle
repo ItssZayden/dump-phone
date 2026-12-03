@@ -1,0 +1,12 @@
+plugins {
+    id 'com.android.library'
+}
+
+android {
+    namespace 'ch.dumbphone.ui'
+    configureAndroid(it)
+}
+
+dependencies {
+    implementation project(':core')
+}

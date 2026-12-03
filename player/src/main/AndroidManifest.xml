@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Only apps signed like Onde (the home screen) may control the player or hear what it plays. -->
+    <permission
+        android:name="ch.dumbphone.permission.PLAYER"
+        android:label="Commander le lecteur d'Onde"
+        android:protectionLevel="signature" />
+    <uses-permission android:name="ch.dumbphone.permission.PLAYER" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <application
+        android:label="Onde"
+        android:icon="@mipmap/ic_launcher"
+        android:theme="@style/Dumbphone">
+        <activity
+            android:name=".OndeActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:screenOrientation="portrait">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <activity android:name=".ShowActivity" android:screenOrientation="portrait" />
+        <activity android:name=".MusicActivity" android:screenOrientation="portrait" />
+        <!-- Exported so the home screen can open what is playing. -->
+        <activity
+            android:name=".PlayerActivity"
+            android:exported="true"
+            android:permission="ch.dumbphone.permission.PLAYER"
+            android:launchMode="singleTop"
+            android:screenOrientation="portrait" />
+        <service
+            android:name=".PlaybackService"
+            android:exported="true"
+            android:permission="ch.dumbphone.permission.PLAYER" />
+        <service android:name=".DownloadService" android:exported="false" />
+        <!-- Podcasts refreshed at night on Wi-Fi; the alarm is set again when the phone starts. -->
+        <receiver android:name=".NightlyRefresh" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+        <service android:name=".NightlyRefresh$Work" android:exported="false" />
+    </application>
+</manifest>

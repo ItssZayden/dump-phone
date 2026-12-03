@@ -1,0 +1,84 @@
+# dumbphone
+
+Two small Android apps that turn a Galaxy S4 mini (GT-I9195, Android 4.4, API 19) into a reading and
+listening device. Apple-like look with three themes (Sombre, Liseuse, Crème) and a chosen accent colour.
+
+| App | Package | What it does |
+|---|---|---|
+| Accueil | `ch.dumbphone.launcher` | Home screen: the user's quote (`**bold**`, `_italic_`, `*accent colour*`; three sizes), five pinned apps, and a "now playing" card with previous / play-pause / next for whatever Onde plays. Swipe up: all apps (tabs Apps / Masquées, Réglages). Swipe right: Onde. Swipe left: Notes (search, pinned notes, `- [ ]` checkboxes, a 30-day trash, size and font in Réglages). Browsers and YouTube open only after a 10-second pause. |
+| Onde | `ch.dumbphone.player` | Tab **Lecture**: SumiFlow, the reader (Livres: EPUB books; Manga: CBZ or folders of images), and the reading journal from SumiFlow's log and KOReader's statistics (books read under a minute and the KOReader guide left out), with a daily goal ring (tap it to choose 10–60 min). Tab **Écoute**: audiobooks (`Music/Livres audio/<Author - Title>/`), podcasts (subscribe by RSS link, refresh, download, listen; refreshed every night at 03:00 on Wi-Fi; episodes heard to the end are marked "Écouté" and, if chosen, deleted 7 days later) and music (songs A–Z, albums, artists, shuffle, repeat). The player shows the file's embedded cover, and books and podcasts play at 0.75× to 2× (Sonic). Swipe left to go home. |
+
+Back gestures mirror the way in: pull down from the top of Apps, swipe right from Notes, swipe left from Onde.
+
+## Modules
+
+- `core` — plain Java, no Android. All decisions live here and are unit-tested (JUnit 4, JaCoCo, mutation tests).
+- `ui` — shared look: `Palette` (from the shared theme), `ThemeStore`, `ThemedActivity` (theme, swipes, exit slides), `Tabs`, `Font` (Inter, SIL Open Font License), `Ui`, `ProgressLine`, `Async`, `Slides`.
+- `player/src/main/java/sonic/Sonic.java` — Bill Cox's Sonic library (Apache 2.0), copied as is: it changes speed without changing pitch. Left out of the quality tools.
+- `sumiflow` — Android library: SumiFlow, the reader shown in Onde. EPUB chapters are served from the archive to the system browser engine, which lays them out in screen-wide columns (one column per page); `assets/sumiflow/pager.js` counts and turns the pages. Manga pages are decoded at screen size in 16-bit colour. Noto Serif (SIL OFL 1.1) is bundled, taken from KOReader.
+- `journal` — Android library: the reading journal page shown in Onde.
+- `launcher`, `player` — the two apps; thin screens over `core`. No AndroidX: its current versions need Android 5.
+
+## Files on the SD card
+
+- `.dumbphone/theme.txt` — the theme, written by Accueil, read by both apps.
+- `Notes/*.txt` — notes, one file each; `Notes/.corbeille/<deletion time>__<name>.txt` — the trash.
+- `Books/*.epub` — SumiFlow's books; KOReader's `*.sdr/metadata.epub.lua` gives the starting point of a book SumiFlow has not opened yet.
+- `Manga/<series>/` — one folder per series, its chapters as CBZ files or folders of images; a lone CBZ is a one-chapter series.
+- `.dumbphone/lecture.log` — SumiFlow's reading time: "book" and "read" lines, read by the journal.
+- `Podcasts/.abonnements.txt` — subscriptions, one "url TAB title" per line; first filled from `Download/podcasts.opml`.
+- `Podcasts/<show>/.feed.xml` and the downloaded episodes (`*.part` while downloading).
+
+## Between the two apps
+
+Onde defines the signature permission `ch.dumbphone.permission.PLAYER`. Its `PlaybackService` and
+`PlayerActivity` are exported under it; it broadcasts `ch.dumbphone.player.STATE` to the launcher under it.
+The launcher holds it to send TOGGLE / NEXT / PREVIOUS / REPORT (see `core/NowPlaying`). Install Onde
+before the launcher, so the permission exists when the launcher asks for it.
+
+## Network on Android 4.4
+
+`player/Net` uses Conscrypt 2.5.3 (modern TLS on Android 4.4; later versions need Android 5), trusts the
+Mozilla root certificates bundled in `res/raw/ca_roots.pem` in addition to the system's own, follows
+http/https redirects, and falls back to plain http when a server refuses the secure connection (podcasts
+are public files).
+
+## Playback speed
+
+At 1× and for music, Onde uses `MediaPlayer`. At any other speed a book or podcast goes through
+`SonicEngine`: `MediaExtractor` and `MediaCodec` decode the file, Sonic stretches the sound, and an
+`AudioTrack` plays it, on one worker thread. Open, seek and release wait for that thread to stop first.
+
+## Build and install
+
+Needs JDK 17 and the Android SDK (platform 36.1, build-tools 36.1.0).
+
+```powershell
+$env:JAVA_HOME = "$env:USERPROFILE\.jdks\temurin-17.0.17"
+.\gradlew.bat :core:test assembleDebug
+adb install -r launcher\build\outputs\apk\debug\launcher-debug.apk
+adb install -r player\build\outputs\apk\debug\player-debug.apk
+```
+
+After installing the launcher, choose "Accueil" in Settings → Home screen type.
+
+## Known limits on Android 4.4
+
+- No lock-screen or headset-button controls; the notification has a Pause button.
+- The status bar is translucent: its icons stay white on the light themes (dark icons need Android 6).
+
+## Glossary
+
+- **Pinned app** — one of at most five apps listed on the home screen, in the user's order.
+- **Hidden app** — listed only under the "Masquées" tab.
+- **Slowed app** — opens only after a countdown (browsers, YouTube, Play Store).
+- **Page read** — one row of KOReader's `page_stat_data`: a page, when, for how long.
+- **Streak** — consecutive days with reading, ending today or yesterday.
+- **Position** — chapter index and offset in milliseconds; stored as `chapter:offset`.
+- **Current book** — the audiobook or episode played last; shown first in its tab.
+- **Subscription** — a followed show, identified by its feed address.
+- **Chapter position** — in a book, a chapter and the share of it already read (0 to 1), so a font change keeps the place.
+- **Manga mode** — Pages (right to left, one page at a time) or Défilement (one vertical strip); kept per series.
+- **Listened** — an episode or book played to its last 30 seconds; marked once, with the date.
+- **Reading goal** — minutes of reading a day; the ring fills with today's time.
+- **Episode state** — Télécharger (remote), Téléchargement… (pending `.part`), Écouter (downloaded).

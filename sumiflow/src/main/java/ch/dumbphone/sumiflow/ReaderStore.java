@@ -1,0 +1,61 @@
+package ch.dumbphone.sumiflow;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import ch.dumbphone.core.reader.Bookmark;
+import ch.dumbphone.core.reader.Bookmarks;
+import ch.dumbphone.core.reader.MangaMode;
+import ch.dumbphone.core.reader.ReaderSettings;
+import java.util.List;
+
+/** What SumiFlow remembers: layout settings, where each book or series stopped, and how far it is read. */
+final class ReaderStore {
+    private final SharedPreferences prefs;
+
+    ReaderStore(Context context) {
+        prefs = context.getSharedPreferences("sumiflow", Context.MODE_PRIVATE);
+    }
+
+    ReaderSettings settings() {
+        return ReaderSettings.decode(prefs.getString("settings", null));
+    }
+
+    void save(ReaderSettings settings) {
+        prefs.edit().putString("settings", settings.encode()).apply();
+    }
+
+    /** Null before the first reading. */
+    String position(String key) {
+        return prefs.getString("pos:" + key, null);
+    }
+
+    void savePosition(String key, String position, double progress) {
+        prefs.edit().putString("pos:" + key, position).putFloat("progress:" + key, (float) progress)
+                .putString("last", key).apply();
+    }
+
+    double progress(String key) {
+        return prefs.getFloat("progress:" + key, 0f);
+    }
+
+    /** The book or series read last, shown first on its shelf. */
+    String last() {
+        return prefs.getString("last", null);
+    }
+
+    List<Bookmark> bookmarks(String key) {
+        return Bookmarks.decode(prefs.getString("marks:" + key, null));
+    }
+
+    void saveBookmarks(String key, List<Bookmark> marks) {
+        prefs.edit().putString("marks:" + key, Bookmarks.encode(marks)).apply();
+    }
+
+    MangaMode mode(String key) {
+        return MangaMode.decode(prefs.getString("mode:" + key, null));
+    }
+
+    void setMode(String key, MangaMode mode) {
+        prefs.edit().putString("mode:" + key, mode.name()).apply();
+    }
+}

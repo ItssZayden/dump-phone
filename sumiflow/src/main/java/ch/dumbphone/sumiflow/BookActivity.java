@@ -1,0 +1,411 @@
+package ch.dumbphone.sumiflow;
+
+import android.annotation.SuppressLint;
+import android.content.Context;
+import android.content.Intent;
+import android.net.Uri;
+import android.os.Bundle;
+import android.view.GestureDetector;
+import android.view.Gravity;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.widget.Toast;
+import ch.dumbphone.core.launcher.Swipe;
+import ch.dumbphone.core.reader.BookPosition;
+import ch.dumbphone.core.reader.BookSearch;
+import ch.dumbphone.core.reader.Bookmark;
+import ch.dumbphone.core.reader.Bookmarks;
+import ch.dumbphone.core.reader.KoreaderSidecar;
+import ch.dumbphone.core.reader.Pages;
+import ch.dumbphone.core.reader.ReaderCss;
+import ch.dumbphone.core.reader.ReaderSettings;
+import ch.dumbphone.core.reader.ReadingLog;
+import ch.dumbphone.core.reader.TableOfContents;
+import ch.dumbphone.core.reader.TapZone;
+import ch.dumbphone.core.reader.TocEntry;
+import ch.dumbphone.ui.Streams;
+import ch.dumbphone.ui.Async;
+import ch.dumbphone.ui.Font;
+import ch.dumbphone.ui.Palette;
+import ch.dumbphone.ui.ProgressLine;
+import ch.dumbphone.ui.ThemedActivity;
+import ch.dumbphone.ui.Ui;
+import java.io.File;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+import org.json.JSONObject;
+
+/**
+ * Reads one EPUB, full screen, page by page. The browser engine lays each chapter out in screen-wide
+ * columns; taps on the sides, swipes and the volume keys turn the pages; a tap in the middle opens the menu.
+ */
+public class BookActivity extends ThemedActivity implements ReaderMenu.Listener {
+    static final String EXTRA_FILE = "file";
+    private static final int MAX_FOUND = 100;
+
+    private final TurnControls controls = new TurnControls(this::previous, this::next, this::toggleMenu, Swipe.LEFT,
+            () -> this.book != null);
+    private ReaderStore store;
+    private ReaderSettings settings;
+    private File file;
+    private String key;
+    private EpubBook book;
+    private WebView web;
+    private TextView done;
+    private TextView left;
+    private ProgressLine line;
+    private ReaderMenu menu;
+    private int chapter;
+    private int page;
+    private int pages = 1;
+    /** Where to land once the chapter being loaded has been laid out. */
+    private double landing;
+    /** Words to highlight once the chapter being loaded has been laid out, without accents; or null. */
+    private String seeking;
+    /** Which of the chapter's matches was chosen, counting from 0. */
+    private int seekingNth;
+    private final ReadingClock clock = new ReadingClock();
+
+    public static void open(Context context, File epub) {
+        context.startActivity(new Intent(context, BookActivity.class).putExtra(EXTRA_FILE, epub.getPath()));
+    }
+
+    @Override protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+        store = new ReaderStore(this);
+        settings = store.settings();
+        file = new File(getIntent().getStringExtra(EXTRA_FILE));
+        key = file.getName();
+        setContentView(screen());
+        Async.load(() -> openOrNull(file), this::opened);
+    }
+
+    private View screen() {
+        FrameLayout root = new FrameLayout(this);
+        LinearLayout column = Ui.column(this);
+        web = new WebView(this);
+        column.addView(web, new LinearLayout.LayoutParams(-1, 0, 1f));
+        column.addView(footer(), Ui.matchWidth());
+        root.addView(column, new FrameLayout.LayoutParams(-1, -1));
+        menu = new ReaderMenu(this, settings, this);
+        menu.setVisibility(View.GONE);
+        FrameLayout.LayoutParams bottom = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
+        int gap = Ui.dp(this, 12);
+        bottom.setMargins(gap, gap, gap, gap);
+        root.addView(menu, bottom);
+        return root;
+    }
+
+    private View footer() {
+        LinearLayout footer = Ui.column(this);
+        int side = Ui.dp(this, 16);
+        footer.setPadding(side, 0, side, Ui.dp(this, 6));
+        line = new ProgressLine(this);
+        footer.addView(line, Ui.matchWidth());
+        LinearLayout texts = new LinearLayout(this);
+        done = Ui.text(this, "", 12, Font.MEDIUM, Palette.SECONDARY);
+        left = Ui.text(this, "", 12, Font.MEDIUM, Palette.SECONDARY);
+        left.setGravity(Gravity.END);
+        texts.addView(done, new LinearLayout.LayoutParams(0, -2, 1f));
+        texts.addView(left, new LinearLayout.LayoutParams(0, -2, 1f));
+        footer.addView(texts, Ui.matchWidth());
+        return footer;
+    }
+
+    private static EpubBook openOrNull(File file) {
+        try {
+            return EpubBook.open(file);
+        } catch (IOException | RuntimeException unreadable) {
+            return null;
+        }
+    }
+
+    private void opened(EpubBook opened) {
+        if (opened == null) {
+            Toast.makeText(this, "Ce livre ne peut pas être ouvert", Toast.LENGTH_LONG).show();
+            finish();
+            return;
+        }
+        book = opened;
+        SumiFiles.append(SumiFiles.log(), ReadingLog.bookLine(key, book.pack.title, book.pack.author));
+        prepareWeb();
+        BookPosition start = startPosition();
+        load(start.chapter, start.fraction);
+    }
+
+    /** SumiFlow's own position, else KOReader's progress, else the start. */
+    private BookPosition startPosition() {
+        String saved = store.position(key);
+        return saved != null ? BookPosition.decode(saved) : fromKoreader();
+    }
+
+    private BookPosition fromKoreader() {
+        double read = KoreaderSidecar.percentFinished(Streams.text(SumiFiles.koreaderSidecar(file)));
+        return BookPosition.locate(book.sizes, Math.max(0, read));
+    }
+
+    @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
+    private void prepareWeb() {
+        WebSettings ws = web.getSettings();
+        ws.setJavaScriptEnabled(true);
+        ws.setCacheMode(WebSettings.LOAD_NO_CACHE);
+        ws.setSupportZoom(false);
+        web.setBackgroundColor(Palette.BACKGROUND);
+        web.setVerticalScrollBarEnabled(false);
+        web.setHorizontalScrollBarEnabled(false);
+        web.setWebViewClient(new BookServer(book, getAssets(),
+                () -> ReaderCss.of(settings, Palette.BACKGROUND, Palette.LABEL, Palette.ACCENT)));
+        web.addJavascriptInterface(new Pager(), "Sumi");
+        GestureDetector detector = new GestureDetector(this, new GestureDetector.SimpleOnGestureListener() {
+            @Override public boolean onSingleTapUp(MotionEvent e) {
+                controls.tap(TapZone.of(e.getX(), web.getWidth(), false));
+                return true;
+            }
+        });
+        web.setOnTouchListener((v, e) -> detector.onTouchEvent(e) || true);
+    }
+
+    /** Called by the page script from the browser's own thread. */
+    private final class Pager {
+        @JavascriptInterface public void laidOut(final int count, final int anchorPage) {
+            runOnUiThread(() -> laidOutAs(count, anchorPage));
+        }
+
+        @JavascriptInterface public void found(final int page) {
+            runOnUiThread(() -> show(page));
+        }
+    }
+
+    private void laidOutAs(int count, int anchorPage) {
+        pages = count;
+        if (seeking != null) seek(); else show(startPage(anchorPage));
+    }
+
+    /** The page of the #anchor asked for, else the share of the chapter to land on. */
+    private int startPage(int anchorPage) {
+        return anchorPage >= 0 ? anchorPage : Pages.of(landing, pages);
+    }
+
+    /** Highlights the words searched for; the page script then says on which page the first one is. */
+    private void seek() {
+        String words = seeking;
+        seeking = null;
+        web.evaluateJavascript("sumiMark(" + JSONObject.quote(words) + "," + Pages.of(landing, pages) + "," + seekingNth + ")",
+                null);
+    }
+
+    private void load(int index, double fraction) {
+        load(index, fraction, "");
+    }
+
+    private void load(int index, double fraction, String anchor) {
+        chapter = index;
+        landing = fraction;
+        web.clearCache(false);
+        String hash = anchor.isEmpty() ? "" : "#" + Uri.encode(anchor);
+        web.loadUrl(BookServer.HOST + Uri.encode(book.pack.spine.get(index), "/") + hash);
+    }
+
+    private BookPosition here() {
+        return new BookPosition(chapter, Pages.fraction(page, pages));
+    }
+
+    private void show(int index) {
+        logReading();
+        page = index;
+        web.evaluateJavascript("sumiGo(" + index + ")", null);
+        BookPosition at = here();
+        double overall = BookPosition.overall(book.sizes, at);
+        store.savePosition(key, at.encode(), overall);
+        line.setProgress(overall);
+        done.setText(Math.round(overall * 100) + " %");
+        left.setText("Chapitre : " + (pages - page - 1) + " p.");
+    }
+
+    private void next() {
+        if (page + 1 < pages) show(page + 1); else nextChapter();
+    }
+
+    private void nextChapter() {
+        if (chapter + 1 < book.pack.spine.size()) load(chapter + 1, 0);
+    }
+
+    private void previous() {
+        if (page > 0) show(page - 1); else previousChapter();
+    }
+
+    private void previousChapter() {
+        if (chapter > 0) load(chapter - 1, 1.0);
+    }
+
+    /** Time on the page that just ends goes to the reading log, for Onde's journal. */
+    private void logReading() {
+        clock.stop(key, store.progress(key));
+    }
+
+    @Override protected void onShow() {
+        clock.restart();
+    }
+
+    @Override protected void onPause() {
+        logReading();
+        super.onPause();
+    }
+
+    private void toggleMenu() {
+        menu.setVisibility(menu.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE);
+    }
+
+    /** New settings: the chapter is laid out again, and the reader stays at the same place in it. */
+    @Override public void apply(ReaderSettings chosen) {
+        settings = chosen;
+        store.save(chosen);
+        load(chapter, Pages.fraction(page, pages));
+    }
+
+    @Override public void close() {
+        finish();
+    }
+
+    @Override public void showContents() {
+        menu.setVisibility(View.GONE);
+        if (book.toc.isEmpty()) toast("Ce livre n'a pas de sommaire");
+        else BookDialogs.choose(this, "Sommaire", BookDialogs.contents(book.toc),
+                TableOfContents.current(book.toc, book.pack.spine, chapter), i -> goTo(book.toc.get(i)));
+    }
+
+    private void goTo(TocEntry entry) {
+        int target = TableOfContents.chapterOf(entry, book.pack.spine);
+        if (target >= 0) load(target, 0, entry.anchor);
+    }
+
+    @Override public void showBookmarks() {
+        menu.setVisibility(View.GONE);
+        List<Bookmark> marks = store.bookmarks(key);
+        String[] items = new String[marks.size() + 1];
+        items[0] = "+  Marquer cette page";
+        for (int i = 0; i < marks.size(); i++) items[i + 1] = marks.get(i).label;
+        BookDialogs.choose(this, "Signets", items, -1, i -> bookmarkChosen(marks, i));
+    }
+
+    private void bookmarkChosen(List<Bookmark> marks, int item) {
+        if (item == 0) addBookmark(); else openBookmark(marks, item - 1);
+    }
+
+    private void openBookmark(List<Bookmark> marks, int index) {
+        Bookmark mark = marks.get(index);
+        BookDialogs.bookmark(this, mark.label, () -> load(mark.at.chapter, mark.at.fraction),
+                () -> store.saveBookmarks(key, Bookmarks.remove(marks, index)));
+    }
+
+    /** Named after the chapter and how far into the book it is. */
+    private void addBookmark() {
+        String label = TableOfContents.titleOf(book.toc, book.pack.spine, chapter) + "  ·  " + done.getText();
+        store.saveBookmarks(key, Bookmarks.add(store.bookmarks(key), new Bookmark(here(), label)));
+        toast("Signet ajouté");
+    }
+
+    @Override public void search() {
+        menu.setVisibility(View.GONE);
+        BookDialogs.askWords(this, this::searchFor);
+    }
+
+    private void searchFor(String words) {
+        if (words.isEmpty()) return;
+        toast("Recherche…");
+        Async.load(() -> findAll(words), found -> showFound(words, found));
+    }
+
+    /** One place a search found: its chapter, which match it is there, roughly how far in, and the text around it. */
+    private static final class Found {
+        final int chapter;
+        final int nth;
+        final double fraction;
+        final String snippet;
+
+        Found(int chapter, int nth, double fraction, String snippet) {
+            this.chapter = chapter;
+            this.nth = nth;
+            this.fraction = fraction;
+            this.snippet = snippet;
+        }
+    }
+
+    /** Every chapter, in order, up to a hundred places. */
+    private List<Found> findAll(String words) {
+        List<Found> found = new ArrayList<>();
+        for (int i = 0; i < book.pack.spine.size() && found.size() < MAX_FOUND; i++) addFound(found, i, words);
+        return found;
+    }
+
+    private void addFound(List<Found> found, int chapterIndex, String words) {
+        String plain = BookSearch.plainText(textOf(chapterIndex));
+        List<BookSearch.Hit> hits = BookSearch.find(plain, words, MAX_FOUND - found.size());
+        for (int n = 0; n < hits.size(); n++) {
+            found.add(new Found(chapterIndex, n, hits.get(n).offset / (double) plain.length(), hits.get(n).snippet));
+        }
+    }
+
+    private String textOf(int chapterIndex) {
+        try {
+            return book.text(book.pack.spine.get(chapterIndex));
+        } catch (IOException unreadable) {
+            return "";
+        }
+    }
+
+    private void showFound(String words, List<Found> found) {
+        if (found.isEmpty()) toast("Rien trouvé pour « " + words + " »");
+        else BookDialogs.choose(this, found.size() + (found.size() == 1 ? " résultat" : " résultats"), lines(found), -1, i -> openFound(words, found.get(i)));
+    }
+
+    private String[] lines(List<Found> found) {
+        String[] lines = new String[found.size()];
+        for (int i = 0; i < lines.length; i++) {
+            lines[i] = TableOfContents.titleOf(book.toc, book.pack.spine, found.get(i).chapter) + "\n" + found.get(i).snippet;
+        }
+        return lines;
+    }
+
+    private void openFound(String words, Found place) {
+        seeking = BookSearch.fold(words);
+        seekingNth = place.nth;
+        load(place.chapter, place.fraction);
+    }
+
+    private void toast(String text) {
+        Toast.makeText(this, text, Toast.LENGTH_SHORT).show();
+    }
+
+    @Override protected boolean onSwipe(Swipe swipe) {
+        return controls.swipe(swipe);
+    }
+
+    @Override public boolean onKeyDown(int code, KeyEvent event) {
+        return controls.key(code) || super.onKeyDown(code, event);
+    }
+
+    @Override public void onBackPressed() {
+        if (menu.getVisibility() == View.VISIBLE) menu.setVisibility(View.GONE); else super.onBackPressed();
+    }
+
+    @Override protected void onDestroy() {
+        web.destroy();
+        closeBook();
+        super.onDestroy();
+    }
+
+    private void closeBook() {
+        SumiFiles.close(book);
+    }
+}
