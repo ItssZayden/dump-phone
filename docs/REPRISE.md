@@ -1,4 +1,4 @@
-# Prompt de reprise — SumiFlow (étapes 1 à 6 faites, passage qualité restant)
+# Prompt de reprise — dumbphone (SumiFlow, bibliothèque, Apprendre faits ; mutants restants)
 
 Copie tout le bloc ci-dessous dans une nouvelle session Claude Code, ouverte à la racine de ce dépôt.
 
@@ -33,15 +33,38 @@ d'images (pages de droite à gauche ou défilement vertical, choisi par série).
 6. ✅ KOReader masqué une fois, son épingle passe à Onde (`FirstRun.ondeForKoreader`, réglage
    `koreaderReplaced` du lanceur).
 
-Tout est commité et poussé sur la branche `sumiflow/etape-2-qualite`.
+Fait ensuite, le 4 décembre 2026, sur la même branche `sumiflow/etape-2-qualite` (PR ItssZayden/dump-phone#1
+vers `main`, pas fusionnée) :
+
+- PDF : sommaire, zoom net, « Ouverture… ». Taille de texte : plus de recul (ancrage sur le premier caractère).
+- Licence AGPL-3.0 (`LICENSE`).
+- Onde : bibliothèque classée (en cours en haut ; groupes par état, auteur, collection) pour les livres et les
+  livres audio.
+- Accueil : ligne de lecture (flamme de série, minutes du jour contre l'objectif).
+- **Apprendre** (module `learn`, glissement vers la gauche depuis l'accueil, à la place de Notes, qui est
+  retirée) : paquets de cartes à répétition espacée, leçons de langue (cours `Apprendre/Langues/` : Anglais,
+  Espagnol, Roumain, faits depuis Tatoeba), jeu (points, niveaux, objectif du jour, série, gels).
+- Surlignages copiés dans `Books/Notes/<fichier du livre>.md`.
+
+Le dernier commit (e6010c3, export des surlignages) n'est peut-être pas poussé : vérifie avec `git status`.
 
 ### Ce qui reste
 
-- **Passage qualité** : crapper, dryer et mutator n'ont jamais été lancés sur ce code (ils ne sont pas
-  installés sur le poste où les étapes 2 à 6 ont été faites). Lance-les (commandes plus bas) et corrige ce qui
-  dépasse. Code touché depuis l'étape 2 : `core/dict`, `core/reader` (`Highlight*`, `PageCrop`, `PageFit`,
-  `PdfPosition`), `core/launcher` (`FirstRun`, `Pins`), le lanceur (`Store`) et, dans `sumiflow` :
-  `BookActivity`, `Lexicon`, `PdfActivity`, `PdfPages`, `PageBadge`, `Shelf`, `LibraryPage`, `ReaderStore`.
+- **Mutants** : crapper et dryer sont propres (les relancer après tout changement). Mutator n'est pas fini.
+  - Faits, tous les mutants tués : `Pins`, `FirstRun`, `DictionaryPage`, `DictionaryWord`, `PageFit` ;
+    `StarDict` et `Dictionaries` (tests renforcés, à confirmer par un nouveau passage).
+  - `WordList` : 23 survivants sur 92 (relance mutator sur ce fichier pour en avoir la liste). Un agent travaillait dessus dans
+    `scratchpad\agents\mutants\dump-phone` ; son travail n'est PAS intégré. Refais-le si ce dossier a disparu.
+  - `PageCrop` : 11 survivants sur 74, pas traités.
+  - Pas encore passés : `PdfPosition`, `Highlights`, `Highlight`, `KoreaderSidecar`, `BookPosition`, `DictData`,
+    et tout le code neuf : `core/shelf`, `core/learn`, `core/journal/HomeStats`, `core/reader/HighlightsExport`,
+    `LayoutAnchor`, `PdfOutline`.
+  - Mutator ne marche pas tel quel sur ce poste (voir « Construire et tester »).
+- **Pas testé sur le téléphone** : dans Apprendre, créer ou supprimer un paquet, modifier une carte, changer
+  l'objectif, la série sur plusieurs jours et les gels, les cours d'anglais et d'espagnol ; dans Onde, ouvrir un
+  livre depuis une ligne courte de la bibliothèque et le classement par collection avec de vrais sous-dossiers.
+- **Idées laissées** : champ de recherche dans la bibliothèque ; écoute des phrases (synthèse vocale, pas de
+  voix roumaine sur Android 4.4) ; montrer aussi la série des cartes sur l'accueil.
 - **Fusion** : la branche n'est pas encore fusionnée dans `main`. Demande-moi avant.
 - **Plus tard, si je le veux** : désinstaller KOReader. Le journal lit encore ses statistiques
   (`koreader/settings/statistics.sqlite3`) et SumiFlow reprend une fois ses positions et surlignages
@@ -104,7 +127,15 @@ Tout est commité et poussé sur la branche `sumiflow/etape-2-qualite`.
   - `dryer launcher journal sumiflow/src/main/java player/src/main/java/ch ui core/src/main`
   - `mutator --use-existing-coverage --test-command ".\gradlew.bat :core:test -q --offline" --max-workers 1 core`
 
-  Ces outils viennent de `~/.claude/tools` sur mon autre poste : s'ils manquent ici, dis-le-moi. Le mutator
+  Ces outils viennent de `~/.claude/tools` sur mon autre poste. Sur le poste `chaique`, ils sont installés
+  depuis github.com/unclebob (crapper, dryer, mutator) dans `~/.claude/tools/unclebob/.venv/Scripts` ; lance-les
+  avec `PYTHONUTF8=1`. Mutator sur ce poste :
+  - le disque D: est en exFAT (pas de liens symboliques) : travaille sur une copie du projet sur C: ;
+  - `runner.py` de mutator est corrigé à la main pour Windows (`taskkill` au lieu de `os.killpg`) ;
+  - n'utilise pas Gradle comme commande de test (50 s par mutant, fichiers verrouillés) : compile avec `javac`
+    et lance JUnit depuis le dossier `core` (5 s par mutant) ; script d'exemple : `scratchpad\mut\mutest.sh` ;
+  - remets une copie du `jacoco.xml` complet avant chaque fichier : un test ciblé l'écrase ;
+  - après un arrêt, cherche les `java.exe` restés en vie (un mutant en boucle infinie a tourné 2 heures). Le mutator
   a besoin du mode développeur de Windows (liens symboliques). **Ne lance jamais de build pendant le
   mutator** : ils partagent le dossier de build.
   `player/src/main/java/sonic/Sonic.java` (bibliothèque Apache 2.0) est exclu des outils.
@@ -124,4 +155,4 @@ Tout est commité et poussé sur la branche `sumiflow/etape-2-qualite`.
 - Dans Git Bash, les heredocs perdent parfois les barres obliques inverses (backslashes) : pour du Java avec des expressions régulières ou des
   `\n`, utilise l'outil d'écriture de fichiers plutôt que `cat <<EOF`.
 
-Commence par le passage qualité (crapper, dryer, mutator), montre-moi le résultat, puis demande-moi la suite.
+Commence par finir les mutants (voir « Ce qui reste »), montre-moi le résultat, puis demande-moi la suite.
