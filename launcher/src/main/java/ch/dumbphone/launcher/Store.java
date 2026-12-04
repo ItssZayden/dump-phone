@@ -21,6 +21,7 @@ final class Store implements DrawerAction.Target {
     private static final String QUOTE_SIZE = "quoteSize";
     private static final String PINNED_NOTES = "pinnedNotes";
     private static final String REPLACED_HIDDEN = "replacedHidden";
+    private static final String KOREADER_REPLACED = "koreaderReplaced";
     private static final String NOTE_SIZE = "noteSize";
     private static final String NOTE_FONT = "noteFont";
 
@@ -30,9 +31,17 @@ final class Store implements DrawerAction.Target {
         prefs = context.getSharedPreferences("launcher", Context.MODE_PRIVATE);
     }
 
-    /** Fills pins and hidden apps once, the first time the launcher runs. */
+    /**
+     * Fills pins and hidden apps the first time the launcher runs, then lets replaced apps step aside, each
+     * once: they come after, so the first filling does not undo them.
+     */
     void seedIfNew(List<AppEntry> installed) {
+        seedPinsAndHidden(installed);
         hideReplacedOnce(installed);
+        koreaderStepsAsideOnce(installed);
+    }
+
+    private void seedPinsAndHidden(List<AppEntry> installed) {
         if (prefs.contains(PINS)) return;
         prefs.edit()
                 .putString(PINS, Pins.encode(FirstRun.pins(installed)))
@@ -43,9 +52,23 @@ final class Store implements DrawerAction.Target {
     /** AntennaPod, Vinyl and KISS step aside once Onde and this launcher do their job; shown again on request. */
     private void hideReplacedOnce(List<AppEntry> installed) {
         if (prefs.getBoolean(REPLACED_HIDDEN, false)) return;
+        prefs.edit().putStringSet(HIDDEN, hiddenWith(FirstRun.replaced(installed))).putBoolean(REPLACED_HIDDEN, true).apply();
+    }
+
+    /** KOReader steps aside once for SumiFlow, in Onde: Onde takes its pin; KOReader can be shown again. */
+    private void koreaderStepsAsideOnce(List<AppEntry> installed) {
+        if (prefs.getBoolean(KOREADER_REPLACED, false)) return;
+        prefs.edit()
+                .putString(PINS, Pins.encode(FirstRun.ondeForKoreader(pins(), installed)))
+                .putStringSet(HIDDEN, hiddenWith(FirstRun.koreader(installed)))
+                .putBoolean(KOREADER_REPLACED, true)
+                .apply();
+    }
+
+    private Set<String> hiddenWith(Set<String> more) {
         Set<String> hidden = hidden();
-        hidden.addAll(FirstRun.replaced(installed));
-        prefs.edit().putStringSet(HIDDEN, hidden).putBoolean(REPLACED_HIDDEN, true).apply();
+        hidden.addAll(more);
+        return hidden;
     }
 
     List<String> pins() {

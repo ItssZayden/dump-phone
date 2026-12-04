@@ -2,15 +2,19 @@ package ch.dumbphone.core.launcher;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
 /** The launcher's starting choices: what is pinned, what is hidden, what opens only after a pause. */
 public final class FirstRun {
+    private static final String ONDE = "ch.dumbphone.player";
+    /** The reader SumiFlow, in Onde, replaces. */
+    private static final String KOREADER = "org.koreader.launcher";
+
     /** Pinned on the first start, in this order, when installed. */
-    static final List<String> PREFERRED = Arrays.asList(
-            "org.koreader.launcher", "ch.dumbphone.player", "net.gsantner.markor");
+    static final List<String> PREFERRED = Arrays.asList(ONDE, "net.gsantner.markor");
 
     /** Hidden on the first start; the user can show them again. */
     static final Set<String> DISTRACTING = new HashSet<>(Arrays.asList(
@@ -35,15 +39,32 @@ public final class FirstRun {
 
     public static List<String> pins(List<AppEntry> installed) {
         List<String> pins = new ArrayList<>();
-        for (String pkg : PREFERRED) {
-            for (AppEntry app : installed) {
-                if (app.packageName.equals(pkg)) {
-                    pins.add(app.key());
-                    break;
-                }
-            }
-        }
+        for (String pkg : PREFERRED) addIfInstalled(pins, firstKey(installed, pkg));
         return pins;
+    }
+
+    private static void addIfInstalled(List<String> pins, String key) {
+        if (key != null) pins.add(key);
+    }
+
+    /** The key of the first installed app from {@code pkg}; null when none is installed. */
+    private static String firstKey(List<AppEntry> installed, String pkg) {
+        for (AppEntry app : installed) {
+            if (app.packageName.equals(pkg)) return app.key();
+        }
+        return null;
+    }
+
+    /** KOReader's keys: hidden once SumiFlow takes its place. */
+    public static Set<String> koreader(List<AppEntry> installed) {
+        return keysIn(installed, Collections.singleton(KOREADER));
+    }
+
+    /** KOReader's pin goes to Onde, in the same place; pins without KOReader stay as the user chose them. */
+    public static List<String> ondeForKoreader(List<String> pins, List<AppEntry> installed) {
+        List<String> next = pins;
+        for (String key : koreader(installed)) next = Pins.replace(next, key, firstKey(installed, ONDE));
+        return next;
     }
 
     public static Set<String> hidden(List<AppEntry> installed) {
