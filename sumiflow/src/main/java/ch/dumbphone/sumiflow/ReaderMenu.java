@@ -11,7 +11,7 @@ import ch.dumbphone.ui.Palette;
 import ch.dumbphone.ui.Ui;
 
 /**
- * The panel a tap in the middle of the page opens: table of contents, bookmarks and search; text size,
+ * The panel a tap in the middle of the page opens: table of contents, bookmarks, highlights and search; text size,
  * line spacing, margins and font; the way back to the library.
  */
 final class ReaderMenu extends LinearLayout {
@@ -23,6 +23,8 @@ final class ReaderMenu extends LinearLayout {
         void showContents();
 
         void showBookmarks();
+
+        void showHighlights();
 
         void search();
     }
@@ -43,9 +45,12 @@ final class ReaderMenu extends LinearLayout {
         setPadding(pad, pad, pad, pad);
         LinearLayout go = new LinearLayout(context);
         go.addView(button("Sommaire", v -> listener.showContents()), new LayoutParams(0, -2, 1f));
-        go.addView(button("Signets", v -> listener.showBookmarks()), new LayoutParams(0, -2, 1f));
         go.addView(button("Chercher", v -> listener.search()), new LayoutParams(0, -2, 1f));
         addView(go, Ui.matchWidth());
+        LinearLayout marks = new LinearLayout(context);
+        marks.addView(button("Signets", v -> listener.showBookmarks()), new LayoutParams(0, -2, 1f));
+        marks.addView(button("Notes", v -> listener.showHighlights()), new LayoutParams(0, -2, 1f));
+        addView(marks, Ui.matchWidth());
         LinearLayout sizes = new LinearLayout(context);
         sizes.addView(button("A−", v -> apply(settings.withSize(-1))), new LayoutParams(0, -2, 1f));
         sizes.addView(button("A+", v -> apply(settings.withSize(+1))), new LayoutParams(0, -2, 1f));

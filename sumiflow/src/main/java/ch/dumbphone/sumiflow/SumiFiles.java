@@ -19,6 +19,11 @@ public final class SumiFiles {
         return new File(Environment.getExternalStorageDirectory(), "Manga");
     }
 
+    /** One StarDict dictionary per subfolder. */
+    static File dictionaries() {
+        return new File(Environment.getExternalStorageDirectory(), "Dictionnaires");
+    }
+
     /** The reading log, also read by Onde's journal. */
     public static File log() {
         return new File(Environment.getExternalStorageDirectory(), ReadingLog.FILE);

@@ -18,11 +18,15 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
+import ch.dumbphone.core.dict.Dictionaries;
+import ch.dumbphone.core.dict.DictionaryPage;
 import ch.dumbphone.core.launcher.Swipe;
 import ch.dumbphone.core.reader.BookPosition;
 import ch.dumbphone.core.reader.BookSearch;
 import ch.dumbphone.core.reader.Bookmark;
 import ch.dumbphone.core.reader.Bookmarks;
+import ch.dumbphone.core.reader.Highlight;
+import ch.dumbphone.core.reader.Highlights;
 import ch.dumbphone.core.reader.KoreaderSidecar;
 import ch.dumbphone.core.reader.Pages;
 import ch.dumbphone.core.reader.ReaderCss;
@@ -73,6 +77,8 @@ public class BookActivity extends ThemedActivity implements ReaderMenu.Listener 
     private String seeking;
     /** Which of the chapter's matches was chosen, counting from 0. */
     private int seekingNth;
+    /** Which of the chapter's highlights to land on once it has been laid out, counting from 0; or -1. */
+    private int focus = -1;
     private final ReadingClock clock = new ReadingClock();
 
     public static void open(Context context, File epub) {
@@ -138,6 +144,8 @@ public class BookActivity extends ThemedActivity implements ReaderMenu.Listener 
         }
         book = opened;
         SumiFiles.append(SumiFiles.log(), ReadingLog.bookLine(key, book.pack.title, book.pack.author));
+        takeKoreaderHighlights();
+        Lexicon.prepare(this);
         prepareWeb();
         BookPosition start = startPosition();
         load(start.chapter, start.fraction);
@@ -152,6 +160,14 @@ public class BookActivity extends ThemedActivity implements ReaderMenu.Listener 
     private BookPosition fromKoreader() {
         double read = KoreaderSidecar.percentFinished(Streams.text(SumiFiles.koreaderSidecar(file)));
         return BookPosition.locate(book.sizes, Math.max(0, read));
+    }
+
+    /** Once per book: KOReader's highlights join SumiFlow's. */
+    private void takeKoreaderHighlights() {
+        if (store.koreaderTaken(key)) return;
+        List<Highlight> theirs = KoreaderSidecar.highlights(Streams.text(SumiFiles.koreaderSidecar(file)));
+        store.saveHighlights(key, Highlights.addAll(store.highlights(key), theirs));
+        store.markKoreaderTaken(key);
     }
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
@@ -171,6 +187,10 @@ public class BookActivity extends ThemedActivity implements ReaderMenu.Listener 
                 controls.tap(TapZone.of(e.getX(), web.getWidth(), false));
                 return true;
             }
+
+            @Override public void onLongPress(MotionEvent e) {
+                web.evaluateJavascript("sumiPick(" + e.getX() + "," + e.getY() + "," + web.getWidth() + ")", null);
+            }
         });
         web.setOnTouchListener((v, e) -> detector.onTouchEvent(e) || true);
     }
@@ -184,11 +204,31 @@ public class BookActivity extends ThemedActivity implements ReaderMenu.Listener 
         @JavascriptInterface public void found(final int page) {
             runOnUiThread(() -> show(page));
         }
+
+        @JavascriptInterface public void wordPressed(final String word) {
+            runOnUiThread(() -> lookUp(word));
+        }
+
+        @JavascriptInterface public void picked(final String words, final int nth, final double fraction) {
+            runOnUiThread(() -> chosen(new Highlight(chapter, fraction, words, nth, "")));
+        }
     }
 
+    /** The highlights are painted first; landing on one of them waits for the page script's answer. */
     private void laidOutAs(int count, int anchorPage) {
         pages = count;
+        paintHighlights();
+        if (focus < 0) arrive(anchorPage);
+        focus = -1;
+    }
+
+    private void arrive(int anchorPage) {
         if (seeking != null) seek(); else show(startPage(anchorPage));
+    }
+
+    private void paintHighlights() {
+        String list = Highlights.forPage(Highlights.inChapter(store.highlights(key), chapter));
+        web.evaluateJavascript("sumiHighlights(" + list + "," + focus + "," + Pages.of(landing, pages) + ")", null);
     }
 
     /** The page of the #anchor asked for, else the share of the chapter to land on. */
@@ -313,6 +353,63 @@ public class BookActivity extends ThemedActivity implements ReaderMenu.Listener 
         String label = TableOfContents.titleOf(book.toc, book.pack.spine, chapter) + "  ·  " + done.getText();
         store.saveBookmarks(key, Bookmarks.add(store.bookmarks(key), new Bookmark(here(), label)));
         toast("Signet ajouté");
+    }
+
+    /** A long press shows the word's definitions; the word stays marked in case a highlight starts there. */
+    private void lookUp(String word) {
+        Async.load(() -> Dictionaries.lookup(Lexicon.all(this), word),
+                found -> BookDialogs.definition(this, word, DictionaryPage.html(found, Lexicon.all(this).size()),
+                        () -> toast("Appui long sur le dernier mot"),
+                        () -> web.evaluateJavascript("sumiCancelPick()", null)));
+    }
+
+    /** Words chosen by two long presses: highlighted as they are, or with a note. */
+    private void chosen(Highlight words) {
+        BookDialogs.chosenWords(this, words.text, () -> saveHighlight(words), () -> askNote(words));
+    }
+
+    private void askNote(Highlight h) {
+        BookDialogs.askNote(this, h.note, note -> saveHighlight(h.withNote(note)));
+    }
+
+    private void saveHighlight(Highlight h) {
+        store.saveHighlights(key, Highlights.add(store.highlights(key), h));
+        paintHighlights();
+    }
+
+    @Override public void showHighlights() {
+        menu.setVisibility(View.GONE);
+        List<Highlight> list = store.highlights(key);
+        if (list.isEmpty()) toast("Pas encore de notes : appui long sur le premier mot, puis sur le dernier");
+        else BookDialogs.choose(this, "Notes", highlightLines(list), -1, i -> openHighlight(list, i));
+    }
+
+    private String[] highlightLines(List<Highlight> list) {
+        String[] lines = new String[list.size()];
+        for (int i = 0; i < lines.length; i++) lines[i] = highlightLine(list.get(i));
+        return lines;
+    }
+
+    /** Chapter, words, and the note when there is one. */
+    private String highlightLine(Highlight h) {
+        String words = TableOfContents.titleOf(book.toc, book.pack.spine, h.chapter) + "\n« " + h.text + " »";
+        return h.note.isEmpty() ? words : words + "\n" + h.note;
+    }
+
+    private void openHighlight(List<Highlight> list, int index) {
+        Highlight h = list.get(index);
+        BookDialogs.highlight(this, "« " + h.text + " »", () -> goToHighlight(list, index), () -> askNote(h),
+                () -> deleteHighlight(list, index));
+    }
+
+    private void goToHighlight(List<Highlight> list, int index) {
+        focus = Highlights.rankInChapter(list, index);
+        load(list.get(index).chapter, list.get(index).fraction);
+    }
+
+    private void deleteHighlight(List<Highlight> list, int index) {
+        store.saveHighlights(key, Highlights.remove(list, index));
+        paintHighlights();
     }
 
     @Override public void search() {

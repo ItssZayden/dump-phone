@@ -84,4 +84,10 @@ public class BookmarksSearchTest {
         String css = ReaderCss.of(ReaderSettings.DEFAULT, 0, 0, 0xFFAF52DE);
         assertTrue(css.contains("span.sumi-mark { background-color: rgba(175, 82, 222, 0.3) !important; }"));
     }
+
+    @Test public void highlightsAndTheFirstChosenWordAreTintedWithTheAccent() {
+        String css = ReaderCss.of(ReaderSettings.DEFAULT, 0, 0, 0xFFAF52DE);
+        assertTrue(css.contains("span.sumi-hl { background-color: rgba(175, 82, 222, 0.2) !important; }"));
+        assertTrue(css.contains("span.sumi-pick { background-color: rgba(175, 82, 222, 0.5) !important; }"));
+    }
 }

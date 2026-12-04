@@ -13,17 +13,12 @@ public final class Bookmarks {
         List<Bookmark> next = new ArrayList<>();
         for (Bookmark m : marks) addIfElsewhere(next, m, mark.at);
         next.add(mark);
-        Collections.sort(next, (a, b) -> compare(a.at, b.at));
+        Collections.sort(next, (a, b) -> BookPosition.compare(a.at, b.at));
         return next;
     }
 
     private static void addIfElsewhere(List<Bookmark> next, Bookmark m, BookPosition at) {
-        if (compare(m.at, at) != 0) next.add(m);
-    }
-
-    private static int compare(BookPosition a, BookPosition b) {
-        int byChapter = Integer.compare(a.chapter, b.chapter);
-        return byChapter != 0 ? byChapter : Double.compare(a.fraction, b.fraction);
+        if (BookPosition.compare(m.at, at) != 0) next.add(m);
     }
 
     /** A new list without the bookmark at {@code index}. */

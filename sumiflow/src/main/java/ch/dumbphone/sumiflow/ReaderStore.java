@@ -4,6 +4,8 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import ch.dumbphone.core.reader.Bookmark;
 import ch.dumbphone.core.reader.Bookmarks;
+import ch.dumbphone.core.reader.Highlight;
+import ch.dumbphone.core.reader.Highlights;
 import ch.dumbphone.core.reader.MangaMode;
 import ch.dumbphone.core.reader.ReaderSettings;
 import java.util.List;
@@ -49,6 +51,23 @@ final class ReaderStore {
 
     void saveBookmarks(String key, List<Bookmark> marks) {
         prefs.edit().putString("marks:" + key, Bookmarks.encode(marks)).apply();
+    }
+
+    List<Highlight> highlights(String key) {
+        return Highlights.decode(prefs.getString("notes:" + key, null));
+    }
+
+    void saveHighlights(String key, List<Highlight> list) {
+        prefs.edit().putString("notes:" + key, Highlights.encode(list)).apply();
+    }
+
+    /** KOReader's highlights are taken over once per book, so deleting one here does not bring it back. */
+    boolean koreaderTaken(String key) {
+        return prefs.getBoolean("koreader-notes:" + key, false);
+    }
+
+    void markKoreaderTaken(String key) {
+        prefs.edit().putBoolean("koreader-notes:" + key, true).apply();
     }
 
     MangaMode mode(String key) {

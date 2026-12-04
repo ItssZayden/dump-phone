@@ -14,6 +14,12 @@ public final class BookPosition {
         return chapter + ":" + fraction;
     }
 
+    /** Reading order: by chapter, then by how far into it. */
+    public static int compare(BookPosition a, BookPosition b) {
+        int byChapter = Integer.compare(a.chapter, b.chapter);
+        return byChapter != 0 ? byChapter : Double.compare(a.fraction, b.fraction);
+    }
+
     /** Unreadable or missing: the start of the book. */
     public static BookPosition decode(String stored) {
         String[] parts = stored == null ? new String[0] : stored.split(":");

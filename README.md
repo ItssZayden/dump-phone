@@ -24,6 +24,7 @@ Back gestures mirror the way in: pull down from the top of Apps, swipe right fro
 - `.dumbphone/theme.txt` — the theme, written by Accueil, read by both apps.
 - `Notes/*.txt` — notes, one file each; `Notes/.corbeille/<deletion time>__<name>.txt` — the trash.
 - `Books/*.epub` — SumiFlow's books; KOReader's `*.sdr/metadata.epub.lua` gives the starting point of a book SumiFlow has not opened yet.
+- `Dictionnaires/<name>/` — one StarDict dictionary per folder (`.ifo`, `.idx`, optional `.syn`, `.dict.dz` or `.dict`).
 - `Manga/<series>/` — one folder per series, its chapters as CBZ files or folders of images; a lone CBZ is a one-chapter series.
 - `.dumbphone/lecture.log` — SumiFlow's reading time: "book" and "read" lines, read by the journal.
 - `Podcasts/.abonnements.txt` — subscriptions, one "url TAB title" per line; first filled from `Download/podcasts.opml`.
@@ -62,6 +63,19 @@ At 1× and for music, Onde uses `MediaPlayer`. At any other speed a book or podc
   the original text); up to 100 places, every chapter in order. Opening a place loads its chapter and gives
   the page its rank among the matches in that chapter; `pager.js` highlights the words and turns to that
   match's page.
+- **Highlights and notes** — long press on the first word, then on the last; a dialog offers "Surligner" or
+  "Noter…". Menu → Notes lists them; each opens on "Y aller", "Note…" or "Supprimer". Stored under
+  `notes:<file>`, one per line: position, rank, words, note (`core/reader/Highlights`). A highlight is found
+  again by its words and their rank among the same words in the chapter, so it survives a change of text size.
+- **KOReader's highlights** — taken over once, the first time SumiFlow opens the book (flag
+  `koreader-notes:<file>`), from `annotations` in `Books/<name>.sdr/metadata.epub.lua`; entries without `pos0`
+  (bookmarks) are left out. Passages SumiFlow already has keep their own note (`core/reader/KoreaderSidecar`).
+- **Dictionary** — a long press on a word shows its definitions from every dictionary in `Dictionnaires/`:
+  those from a language into itself (`lang=fr-fr`) first, then by title. The word is looked up as printed,
+  then without capitals, then without an elided article or pronoun (l’, qu’…); `.syn` leads inflected forms
+  to their entry. "Surligner…" keeps the word as the start of a highlight. HTML lists become numbered lines
+  (Android 4.4 shows none). Every 32nd record of `.idx` and `.syn` is indexed once, in the background when a
+  book opens, and kept in the app's cache (`core/dict`); a lookup then takes about 0.1 s on the phone.
 
 ## Build and install
 
@@ -90,6 +104,8 @@ After installing the launcher, choose "Accueil" in Settings → Home screen type
 - **Streak** — consecutive days with reading, ending today or yesterday.
 - **Position** — chapter index and offset in milliseconds; stored as `chapter:offset`.
 - **Current book** — the audiobook or episode played last; shown first in its tab.
+- **Highlight** — words of a book the reader marked, with an optional note; found again by text and rank.
+- **Definition** — one dictionary's entry for a word: its headword and its HTML text.
 - **Subscription** — a followed show, identified by its feed address.
 - **Chapter position** — in a book, a chapter and the share of it already read (0 to 1), so a font change keeps the place.
 - **Manga mode** — Pages (right to left, one page at a time) or Défilement (one vertical strip); kept per series.

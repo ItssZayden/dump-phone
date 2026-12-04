@@ -26,8 +26,41 @@
         var sides = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
         body.style.webkitColumnWidth = (width() - sides) + 'px';
         body.style.height = window.innerHeight + 'px';
-        var pages = Math.max(1, Math.round(document.documentElement.scrollWidth / width()));
+        var columns = Math.max(1, Math.round(document.documentElement.scrollWidth / width()));
+        var pages = Math.min(columns, lastContentPage() + 1);
         Sumi.laidOut(pages, anchorPage());
+    }
+
+    // A bottom margin or padding may spill into one more column with nothing to read in it: the pages end
+    // with the last text or picture. Columns follow the document's order, so it is found from the end.
+    function lastContentPage() {
+        var shown = contentNodes();
+        for (var i = shown.length - 1; i >= 0; i--) {
+            var right = rightEdge(shown[i]);
+            if (right > 0) return Math.floor((right - 1 + window.pageXOffset) / width());
+        }
+        return Infinity;
+    }
+
+    function contentNodes() {
+        var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, {
+            acceptNode: function (node) {
+                var content = node.nodeType === 3 ? /\S/.test(node.nodeValue) : /^(img|svg|image)$/i.test(node.localName);
+                return content ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
+            }
+        }, false);
+        var nodes = [];
+        while (walker.nextNode()) nodes.push(walker.currentNode);
+        return nodes;
+    }
+
+    // The right side of the node's last box on screen; 0 when it shows nothing.
+    function rightEdge(node) {
+        var range = document.createRange();
+        range.selectNode(node);
+        var rects = range.getClientRects(), right = 0;
+        for (var i = 0; i < rects.length; i++) right = rects[i].width > 0 ? Math.max(right, rects[i].right) : right;
+        return right;
     }
 
     function letter(c) {
@@ -65,7 +98,8 @@
     }
 
     window.sumiGo = function (page) {
-        window.scrollTo(page * width(), 0);    };
+        window.scrollTo(page * width(), 0);
+    };
 
     // Highlights the words and tells the app the page of the one chosen (the nth in the chapter); if the
     // page and the app counted differently, the first one from about where it was found.
@@ -82,6 +116,174 @@
             if (pageOf(marks[i]) >= near - 1) return pageOf(marks[i]);
         }
         return near;
+    }
+
+    // --- highlights. The chapter's text is read as one string: soft hyphens left out, each run of spaces
+    // made one space. Each of its characters remembers its text node and offset, so a passage found in the
+    // string can be wrapped in the page, even across italics or links.
+
+    var SOFT_HYPHEN = '­';
+
+    function flatText() {
+        var chars = [], places = [];
+        textNodes().forEach(function (node) {
+            for (var i = 0; i < node.nodeValue.length; i++) addChar(chars, places, node, i);
+        });
+        return {text: chars.join(''), places: places};
+    }
+
+    function addChar(chars, places, node, i) {
+        var c = node.nodeValue.charAt(i);
+        var space = /\s/.test(c);
+        if (c === SOFT_HYPHEN || (space && (chars.length === 0 || chars[chars.length - 1] === ' '))) return;
+        chars.push(space ? ' ' : c);
+        places.push({node: node, offset: i});
+    }
+
+    function clean(text) {
+        return text.split(SOFT_HYPHEN).join('').replace(/\s+/g, ' ').replace(/^ | $/g, '');
+    }
+
+    // Where the nth passage with these words starts in the flat text, or -1.
+    function nthIndex(flat, text, nth) {
+        var at = flat.text.indexOf(text);
+        for (var n = 0; n < nth && at >= 0; n++) at = flat.text.indexOf(text, at + 1);
+        return at;
+    }
+
+    // Wraps flat[start, end) in spans of the class, one per text node it crosses; returns them in order.
+    function wrap(flat, start, end, className) {
+        var spans = [], i = start;
+        while (i < end) {
+            var node = flat.places[i].node, j = i;
+            while (j + 1 < end && flat.places[j + 1].node === node) j++;
+            spans.push(wrapOne(node, flat.places[i].offset, flat.places[j].offset + 1, className));
+            i = j + 1;
+        }
+        return spans;
+    }
+
+    function wrapOne(node, from, to, className) {
+        var range = document.createRange();
+        range.setStart(node, from);
+        range.setEnd(node, to);
+        var span = document.createElementNS(XHTML, 'span');
+        span.className = className;
+        range.surroundContents(span);
+        return span;
+    }
+
+    function unwrapAll(className) {
+        [].slice.call(document.querySelectorAll('span.' + className)).forEach(function (span) {
+            var parent = span.parentNode;
+            while (span.firstChild) parent.insertBefore(span.firstChild, span);
+            parent.removeChild(span);
+            parent.normalize();
+        });
+    }
+
+    // Paints the chapter's highlights ({t: words, n: nth}); with a focus, tells the app the page of that one
+    // (or the page near where it was thought to be, if its words are no longer found).
+    window.sumiHighlights = function (list, focus, near) {
+        unwrapAll('sumi-hl');
+        var first = list.map(function (h) {
+            var flat = flatText(), words = clean(h.t), at = nthIndex(flat, words, h.n);
+            return at < 0 ? null : wrap(flat, at, at + words.length, 'sumi-hl')[0];
+        });
+        if (focus >= 0) Sumi.found(first[focus] ? pageOf(first[focus]) : near);
+    };
+
+    // --- choosing words: a long press on the first word, then one on the last.
+
+    var pick = null;
+
+    function wordAt(x, y) {
+        var caret = textCaret(document.caretRangeFromPoint(x, y));
+        if (!caret) return null;
+        var text = caret.node.nodeValue, from = startOfWordAt(text, caret.offset), to = from;
+        while (from > 0 && isWordChar(text.charAt(from - 1))) from--;
+        while (to < text.length && isWordChar(text.charAt(to))) to++;
+        return to > from ? {node: caret.node, from: from, to: to} : null;
+    }
+
+    // On a word already marked, the browser may answer with the mark itself, or with the end of the text
+    // just before it: the mark's text is meant.
+    function textCaret(range) {
+        if (!range) return null;
+        if (range.startContainer.nodeType === 3) return atOrAfter(range.startContainer, range.startOffset);
+        var inside = range.startContainer.childNodes[range.startOffset] || range.startContainer;
+        var node = firstTextIn(inside) || (inside.nodeType === 3 ? inside : null);
+        return node ? {node: node, offset: 0} : null;
+    }
+
+    function atOrAfter(node, offset) {
+        if (/\S/.test(node.nodeValue.substring(offset))) return {node: node, offset: offset};
+        var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null, false);
+        walker.currentNode = node;
+        var next = walker.nextNode();
+        return next ? {node: next, offset: 0} : null;
+    }
+
+    // A press on the space before a word lands between two words: it means the word that follows.
+    function startOfWordAt(text, at) {
+        return isWordChar(text.charAt(at)) || isWordChar(text.charAt(at - 1)) ? at : at + 1;
+    }
+
+    function isWordChar(c) {
+        return c === SOFT_HYPHEN || /[0-9A-Za-zÀ-ɏ'’-]/.test(c);
+    }
+
+    function flatIndex(flat, node, offset) {
+        for (var i = 0; i < flat.places.length; i++) {
+            var p = flat.places[i];
+            if (p.node === node && p.offset >= offset) return i;
+        }
+        return -1;
+    }
+
+    // x and y are in the phone's pixels; the page is narrower in its own CSS pixels.
+    window.sumiPick = function (x, y, viewWidth) {
+        var scale = window.innerWidth / viewWidth;
+        var word = wordAt(x * scale, y * scale);
+        if (!word) return;
+        if (pick === null) startPick(word); else endPick(word);
+    };
+
+    function startPick(word) {
+        pick = wrapOne(word.node, word.from, word.to, 'sumi-pick');
+        Sumi.wordPressed(clean(pick.textContent));
+    }
+
+    // The definition was closed without starting a highlight.
+    window.sumiCancelPick = function () {
+        pick = null;
+        unwrapAll('sumi-pick');
+    };
+
+    // The passage runs from the start of the earlier word to the end of the later one.
+    function endPick(word) {
+        var last = wrapOne(word.node, word.from, word.to, 'sumi-pick');
+        var flat = flatText();
+        var a = flatIndex(flat, firstTextIn(pick), 0), b = flatIndex(flat, firstTextIn(last), 0);
+        var start = Math.min(a, b), end = Math.max(a + clean(pick.textContent).length, b + clean(last.textContent).length);
+        var text = flat.text.substring(start, end);
+        pick = null;
+        unwrapAll('sumi-pick');
+        Sumi.picked(text, countBefore(flat.text, text, start), start / Math.max(1, flat.text.length));
+    }
+
+    // A second press on the first word wraps it again, inside the first mark, leaving an empty text before
+    // the new one: the first text with letters is meant.
+    function firstTextIn(element) {
+        var walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT, null, false), node;
+        while ((node = walker.nextNode()) !== null && !/\S/.test(node.nodeValue)) continue;
+        return node;
+    }
+
+    function countBefore(all, text, start) {
+        var n = 0;
+        for (var at = all.indexOf(text); at >= 0 && at < start; at = all.indexOf(text, at + 1)) n++;
+        return n;
     }
 
     // The browser fetches each @font-face file (regular, bold, italic...) only once some text needs it, which

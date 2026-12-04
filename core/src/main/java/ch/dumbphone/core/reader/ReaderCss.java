@@ -23,12 +23,14 @@ public final class ReaderCss {
                 + "body p { text-align: justify; }\n"
                 + "a, a * { color: " + hex(accent) + " !important; text-decoration: none; }\n"
                 + "img, svg, image { max-width: 100% !important; max-height: 95vh !important; height: auto; }\n"
-                + "body span.sumi-mark { background-color: " + tint(accent) + " !important; }\n";
+                + "body span.sumi-mark { background-color: " + tint(accent, "0.3") + " !important; }\n"
+                + "body span.sumi-hl { background-color: " + tint(accent, "0.2") + " !important; }\n"
+                + "body span.sumi-pick { background-color: " + tint(accent, "0.5") + " !important; }\n";
     }
 
-    /** The accent, see-through, behind words found by a search. */
-    private static String tint(int argb) {
-        return "rgba(" + (argb >> 16 & 0xFF) + ", " + (argb >> 8 & 0xFF) + ", " + (argb & 0xFF) + ", 0.3)";
+    /** The accent, see-through, behind words found by a search, highlighted, or being chosen. */
+    private static String tint(int argb, String alpha) {
+        return "rgba(" + (argb >> 16 & 0xFF) + ", " + (argb >> 8 & 0xFF) + ", " + (argb & 0xFF) + ", " + alpha + ")";
     }
 
     private static String family(ReaderFont font) {
