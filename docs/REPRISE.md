@@ -50,23 +50,22 @@ Le dernier commit (e6010c3, export des surlignages) n'est peut-être pas poussé
 
 ### Ce qui reste
 
-- **Mutants** : crapper et dryer sont propres (les relancer après tout changement). Mutator n'est pas fini.
-  - Faits, tous les mutants tués : `Pins`, `FirstRun`, `DictionaryPage`, `DictionaryWord`, `PageFit` ;
-    `StarDict` et `Dictionaries` (tests renforcés, à confirmer par un nouveau passage).
-  - `WordList` : 23 survivants sur 92 (relance mutator sur ce fichier pour en avoir la liste). Un agent travaillait dessus dans
-    `scratchpad\agents\mutants\dump-phone` ; son travail n'est PAS intégré. Refais-le si ce dossier a disparu.
-    L'agent s'est terminé sans rapport : considère ce travail comme à refaire.
-  - Passés le 4 décembre 2026, tous tués : `Highlight` (4 mutants).
-  - Passés le 4 décembre 2026, survivants pas traités (numéros de ligne du commit 9b3e7b2) :
-    - `DictData` : 14 sur 60, lignes 58, 67, 72, 85, 86, 100, 114, 135 ;
-    - `PageCrop` : 11 sur 74, lignes 21, 38, 43, 44, 46, 47, 57, 82 ;
-    - `KoreaderSidecar` : 3 sur 24, lignes 34 et 49 ;
-    - `PdfPosition` : 2 sur 14, ligne 10 ;
-    - `BookPosition` : 1 sur 41, ligne 25, et 1 mutant non couvert, ligne 34 ;
-    - `Highlights` : 1 sur 26, ligne 42.
+- **Mutants** : mutator pas fini. Le 4 décembre 2026 au soir :
+  - Tous tués : `Pins`, `FirstRun`, `DictionaryPage`, `DictionaryWord`, `PageFit`, `Highlight`, `PdfPosition`,
+    `BookPosition` (les deux derniers confirmés avec `tools/mutation`).
+  - Tests ajoutés pour tous les survivants de `PageCrop`, `Highlights`, `KoreaderSidecar`, `DictData` et `WordList`
+    (21 tués par des tests, 1 retiré par une ligne de code ; `WordList.java:98` est jugé équivalent). PAS encore
+    confirmé par un passage de mutator : relance `dict` et `reader`.
+  - `StarDict` et `Dictionaries` : tests renforcés, à confirmer.
   - Pas encore passé, le code neuf : `core/shelf`, `core/learn`, `core/journal/HomeStats`,
     `core/reader/HighlightsExport`, `LayoutAnchor`, `PdfOutline`.
-  - Mutator ne marche pas tel quel sur ce poste (voir « Construire et tester »).
+  - crapper et dryer ne sont pas repassés sur les changements du 4 décembre au soir : relance-les d'abord.
+  - **Comment lancer mutator vite** (environ 4 s par mutant, 4 à la fois) : voir `tools/mutation/run.sh`. Depuis la
+    racine du dépôt, avec `JAVA_HOME`, `MUT_WORK` (dossier sur un disque qui n'est pas en exFAT) et `MUTATOR`
+    (chemin de mutator.exe) :
+    `bash tools/mutation/prep.sh` (après chaque changement de core), puis
+    `bash tools/mutation/run.sh dict:DictData.java,WordList.java,StarDict.java,Dictionaries.java reader:PageCrop.java,Highlights.java,KoreaderSidecar.java`.
+    Le journal complet est dans `$MUT_WORK/last.log`.
 - **Pas testé sur le téléphone** : dans Apprendre, créer ou supprimer un paquet, modifier une carte, changer
   l'objectif, la série sur plusieurs jours et les gels, les cours d'anglais et d'espagnol ; dans Onde, ouvrir un
   livre depuis une ligne courte de la bibliothèque et le classement par collection avec de vrais sous-dossiers.

@@ -91,6 +91,7 @@ public class HighlightsTest {
         assertEquals(0, Highlights.rankInChapter(list, 1));
         assertEquals(1, Highlights.rankInChapter(list, 2));
         assertEquals(0, Highlights.rankInChapter(list, 3));
+        assertEquals(1, Highlights.rankInChapter(list.subList(1, 3), 1));
     }
 
     @Test public void thePageScriptGetsTheWordsAndTheirRankAsJson() {
@@ -154,6 +155,8 @@ public class HighlightsTest {
         assertEquals(2, found.get(0).chapter);
         assertEquals("exergue", found.get(0).text);
         assertEquals(0, found.get(0).nth);
+        assertEquals(0.0, found.get(0).fraction, 0.0);
+        assertEquals(1, KoreaderSidecar.highlights(SIDECAR.substring(SIDECAR.indexOf("[\"annotations\"]"))).size() - 1);
         assertEquals("", found.get(0).note);
         assertEquals(11, found.get(1).chapter);
         assertEquals("il dit \"non\"\\oui", found.get(1).text);

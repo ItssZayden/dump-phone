@@ -81,11 +81,7 @@ abstract class DictData {
             try {
                 inflater.setInput(packed);
                 byte[] out = new byte[chunkLength];
-                int n = 0;
-                while (n < out.length && !inflater.needsInput() && !inflater.finished()) {
-                    n += inflater.inflate(out, n, out.length - n);
-                }
-                return Arrays.copyOf(out, n);
+                return Arrays.copyOf(out, inflater.inflate(out));
             } catch (DataFormatException broken) {
                 throw new IOException(broken);
             } finally {
@@ -111,7 +107,7 @@ abstract class DictData {
         private long[] chunkSizes(RandomAccessFile in) throws IOException {
             long end = littleShort(in) + in.getFilePointer();
             long[] sizes = null;
-            while (in.getFilePointer() + 4 <= end) {
+            while (in.getFilePointer() < end) {
                 boolean ra = in.read() == 'R' & in.read() == 'A';
                 int length = littleShort(in);
                 long next = in.getFilePointer() + length;

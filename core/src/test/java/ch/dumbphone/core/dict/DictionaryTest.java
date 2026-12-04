@@ -4,6 +4,7 @@ import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 import java.io.File;
 import java.io.IOException;
@@ -32,6 +33,38 @@ public class DictionaryTest {
         return found.get(0).html;
     }
 
+    private static String numbered(int i) {
+        return String.format("mot%03d", i);
+    }
+
+    /** "mot000", "mot001"… each with "définition" and its number: the word numbered i is the record i. */
+    private static StarDictFixture numberedWords(int count) {
+        StarDictFixture fixture = new StarDictFixture();
+        for (int i = 0; i < count; i++) fixture.word(numbered(i), "définition " + i);
+        return fixture;
+    }
+
+    /** Each word defined as itself and "!", to see which entry a lookup reached. */
+    private static StarDictFixture defining(StarDictFixture fixture, String... words) {
+        for (String word : words) fixture.word(word, word + "!");
+        return fixture;
+    }
+
+    /** {@code count} words made of {@code prefix} and two digits, to push the next ones further in the list. */
+    private static StarDictFixture filling(StarDictFixture fixture, String prefix, int count) {
+        for (int i = 0; i < count; i++) fixture.word(String.format("%s%02d", prefix, i), "…");
+        return fixture;
+    }
+
+    private static void assertBroken(StarDict dict, String word) {
+        try {
+            dict.lookup(word);
+            fail("looking up " + word + " should have said the dictionary is broken");
+        } catch (IOException expected) {
+            // what the caller is told
+        }
+    }
+
     // --- the definitions file
 
     @Test public void aDictzipIsReadAcrossItsChunks() throws IOException {
@@ -41,6 +74,51 @@ public class DictionaryTest {
         assertArrayEquals(Arrays.copyOfRange(text, 7, 33), DictData.open(dz).read(7, 26));
         assertArrayEquals(Arrays.copyOfRange(text, 0, 10), DictData.open(dz).read(0, 10));
         assertArrayEquals(Arrays.copyOfRange(text, 50, text.length), DictData.open(dz).read(50, text.length - 50));
+    }
+
+    private File dictzip(String text, int chunk, String fileName) throws IOException {
+        File dz = tmp.newFile(fileName + chunk + ".dict.dz");
+        StarDictFixture.write(dz, StarDictFixture.dictzip(StarDictFixture.utf8(text), chunk, fileName));
+        return dz;
+    }
+
+    @Test public void aDefinitionEndingWithTheLastFullChunkIsRead() throws IOException {
+        File dz = dictzip("abcdefghijklmnopqrst", 10, "test.dict");
+        assertArrayEquals(StarDictFixture.utf8("klmnopqrst"), DictData.open(dz).read(10, 10));
+        assertArrayEquals(StarDictFixture.utf8("pqrst"), DictData.open(dz).read(15, 5));
+    }
+
+    @Test(expected = IOException.class) public void aDefinitionLongerThanTheLastChunkIsRefused() throws IOException {
+        DictData.open(dictzip("abcdefghijklmnopqrstuvwxy", 10, "test.dict")).read(22, 8);
+    }
+
+    @Test(expected = IOException.class) public void aDefinitionPastTheLastChunkIsRefused() throws IOException {
+        DictData.open(dictzip("abcdefghijklmnopqrst", 10, "test.dict")).read(20, 1);
+    }
+
+    @Test public void theHeaderMayHaveNoFileNameOrOneThatLooksLikeAChunkList() throws IOException {
+        byte[] text = StarDictFixture.utf8("abcdefghijklmnopqrstuvwxy");
+        assertArrayEquals(text, DictData.open(dictzip("abcdefghijklmnopqrstuvwxy", 10, null)).read(0, 25));
+        assertArrayEquals(text, DictData.open(dictzip("abcdefghijklmnopqrstuvwxy", 10, "RAaaaaaaaaaa.dict")).read(0, 25));
+    }
+
+    private String refusal(int at, int value) throws IOException {
+        byte[] bytes = StarDictFixture.dictzip(StarDictFixture.utf8("abcdefghij"), 10);
+        bytes[at] = (byte) value;
+        File dz = new File(tmp.getRoot(), "bad" + at + ".dict.dz");
+        StarDictFixture.write(dz, bytes);
+        try {
+            DictData.open(dz).read(0, 10);
+            return "read";
+        } catch (IOException refused) {
+            return refused.getMessage();
+        }
+    }
+
+    @Test public void aFileThatIsNotGzipOrHasNoExtraFieldIsNoDictzip() throws IOException {
+        assertEquals("not a dictzip file", refusal(0, 0x1e));
+        assertEquals("not a dictzip file", refusal(1, 0x8a));
+        assertEquals("not a dictzip file", refusal(3, 8));
     }
 
     @Test public void aPlainDictIsReadAsIs() throws IOException {
@@ -115,15 +193,82 @@ public class DictionaryTest {
     }
 
     @Test public void everyWordOfALongListIsFound() throws IOException {
-        StarDictFixture fixture = new StarDictFixture();
-        for (int i = 0; i < 150; i++) fixture.word(String.format("mot%03d", i), "définition " + i);
-        for (int i = 0; i < 150; i += 7) fixture.synonym(String.format("mots%03d", i), String.format("mot%03d", i));
+        StarDictFixture fixture = numberedWords(150);
+        for (int i = 0; i < 150; i += 7) fixture.synonym(String.format("mots%03d", i), numbered(i));
         StarDict dict = open(fixture);
-        for (int i = 0; i < 150; i++) assertEquals("définition " + i, only(dict.lookup(String.format("mot%03d", i))));
+        for (int i = 0; i < 150; i++) assertEquals("définition " + i, only(dict.lookup(numbered(i))));
         for (int i = 0; i < 150; i += 7) assertEquals("définition " + i, only(dict.lookup(String.format("mots%03d", i))));
         assertTrue(dict.lookup("mot150").isEmpty());
         assertTrue(dict.lookup("a").isEmpty());
         assertTrue(dict.lookup("zzz").isEmpty());
+    }
+
+    @Test public void everyWordIsFoundWhereverThePagesOfTheIndexEnd() throws IOException {
+        for (int count : new int[] {32, 33, 64, 65, 100}) {
+            StarDict dict = open(numberedWords(count));
+            for (int i = 0; i < count; i++) assertEquals("définition " + i, only(dict.lookup(numbered(i))));
+            assertTrue(dict.lookup(numbered(count)).isEmpty());
+            assertTrue(dict.lookup("a").isEmpty());
+            assertTrue(dict.lookup("zzz").isEmpty());
+        }
+    }
+
+    @Test public void aFormLeadsToAnEntryAtEitherEndOfAPageAlsoWithAKeptWordIndex() throws IOException {
+        StarDictFixture fixture = numberedWords(65);
+        int[] ends = {0, 31, 32, 63, 64};
+        for (int i : ends) fixture.synonym("forme" + i, numbered(i));
+        File folder = fixture.writeTo(tmp.newFolder());
+        for (int opened = 0; opened < 2; opened++) {
+            StarDict dict = StarDict.open(folder, cache());
+            for (int i : ends) assertEquals("définition " + i, only(dict.lookup("forme" + i)));
+        }
+    }
+
+    @Test public void aFormLeadingPastTheLastEntryOrBeforeTheFirstIsAnError() throws IOException {
+        assertBroken(open(numberedWords(32).pointer("forme", 32)), "forme");
+        assertBroken(open(numberedWords(33).pointer("forme", 33)), "forme");
+        assertBroken(open(numberedWords(33).pointer("forme", 64)), "forme");
+        assertBroken(open(numberedWords(33).pointer("forme", -1)), "forme");
+        assertEquals("définition 32", only(open(numberedWords(33).pointer("forme", 32)).lookup("forme")));
+    }
+
+    @Test public void wordsDifferingOnlyByCaseAreFoundOnBothSidesOfAPageEnd() throws IOException {
+        StarDict dict = open(defining(filling(new StarDictFixture(), "a", 31), "Mot", "mot", "n"));
+        List<Definition> both = dict.lookup("Mot");
+        assertEquals(2, both.size());
+        assertEquals("Mot!", both.get(0).html);
+        assertEquals("mot!", both.get(1).html);
+        assertEquals("mot!", only(dict.lookup("mot")));
+    }
+
+    @Test public void aWordIsFoundJustBeforeAPageStartingWithACapitalOrANearbyLetter() throws IOException {
+        StarDictFixture fixture = defining(filling(new StarDictFixture(), "a", 31), "ab", "Ad");
+        defining(filling(fixture, "ae", 30), "az", "ba");
+        defining(filling(fixture, "c", 30), "za", "Zb", "zc");
+        StarDict dict = open(fixture);
+        for (String word : new String[] {"ab", "Ad", "az", "ba", "za", "Zb", "zc"}) {
+            assertEquals(word + "!", only(dict.lookup(word)));
+        }
+    }
+
+    @Test public void aRecordCutShortIsAnError() throws IOException {
+        assertBroken(open(defining(new StarDictFixture(), "chat", "chien").cutShortBy(1)), "chien");
+        assertBroken(open(defining(new StarDictFixture(), "chat", "chien").cutShortBy(11)), "chat");
+        assertBroken(open(defining(new StarDictFixture(), "a").cutShortBy(9)), "a");
+    }
+
+    @Test public void aWordIsStillFoundWhenTheListIsCutShortInALaterPage() throws IOException {
+        StarDictFixture fixture = defining(filling(new StarDictFixture(), "b", 30), "a", "b", "c");
+        assertEquals("a!", only(open(fixture.cutShortBy(1)).lookup("a")));
+    }
+
+    @Test public void aListOfMoreThanAThousandPagesIsRead() throws IOException {
+        StarDictFixture fixture = new StarDictFixture().plain();
+        int count = 1024 * WordList.PAGE + 1;
+        for (int i = 0; i < count; i++) fixture.word(String.format("%05d", i), "d" + i);
+        StarDict dict = open(fixture);
+        assertEquals("d0", only(dict.lookup("00000")));
+        assertEquals("d" + (count - 1), only(dict.lookup(String.format("%05d", count - 1))));
     }
 
     @Test public void sixtyFourBitOffsetsAndPlainDictsAreRead() throws IOException {

@@ -79,7 +79,7 @@ public final class PageCrop {
 
     /** Null when there is no crop kept, or the text is not one. */
     public static float[] decode(String kept) {
-        String[] parts = kept == null ? new String[0] : kept.split(",");
+        String[] parts = String.valueOf(kept).split(",");
         if (parts.length != 4) return null;
         try {
             return new float[] {Float.parseFloat(parts[0]), Float.parseFloat(parts[1]), Float.parseFloat(parts[2]),

@@ -22,7 +22,7 @@ public final class BookPosition {
 
     /** Unreadable or missing: the start of the book. */
     public static BookPosition decode(String stored) {
-        String[] parts = stored == null ? new String[0] : stored.split(":");
+        String[] parts = String.valueOf(stored).split(":");
         if (parts.length != 2) return new BookPosition(0, 0);
         return new BookPosition(number(parts[0]), fraction(parts[1]));
     }

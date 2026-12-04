@@ -79,6 +79,37 @@ public class PdfTest {
         assertArrayEquals(new float[] {0.07f, 10 / 300f, 0.75f, 86 / 300f}, both, 1e-5f);
     }
 
+    @Test public void theUnionTakesEachSideFromThePageThatGoesFurthest() {
+        float[] a = {0.3f, 0.05f, 0.6f, 0.95f};
+        float[] b = {0.1f, 0.2f, 0.9f, 0.7f};
+        float[] both = {0.1f, 0.05f, 0.9f, 0.95f};
+        assertArrayEquals(both, PageCrop.union(a, b), 0f);
+        assertArrayEquals(both, PageCrop.union(b, a), 0f);
+    }
+
+    /** A white page of 10 by 10 pixels, small enough that one dark pixel counts and no margin is added. */
+    private static int[] small(int at, int colour) {
+        int[] px = new int[100];
+        Arrays.fill(px, WHITE);
+        px[at] = colour;
+        return px;
+    }
+
+    @Test public void onASmallPageOneDarkPixelIsTheContentEvenInACorner() {
+        assertArrayEquals(new int[] {0, 0, 1, 1}, PageCrop.content(small(0, INK), 10, 10));
+        assertArrayEquals(new int[] {9, 9, 10, 10}, PageCrop.content(small(99, INK), 10, 10));
+        assertArrayEquals(new int[] {0, 0, 10, 10}, PageCrop.content(small(0, WHITE), 10, 10));
+    }
+
+    @Test public void brightColoursAndMidGreyAreNotInk() {
+        int[] whole = {0, 0, 10, 10};
+        assertArrayEquals(whole, PageCrop.content(small(55, 0xffff8000), 10, 10));
+        assertArrayEquals(whole, PageCrop.content(small(55, 0xff00ff00), 10, 10));
+        assertArrayEquals(whole, PageCrop.content(small(55, 0xffc864ff), 10, 10));
+        assertArrayEquals(whole, PageCrop.content(small(55, 0xff808080), 10, 10));
+        assertArrayEquals(new int[] {5, 5, 6, 6}, PageCrop.content(small(55, 0xff7f7f7f), 10, 10));
+    }
+
     @Test public void theSamplePagesAreSpreadOverTheDocumentPastItsCover() {
         assertArrayEquals(new int[] {65, 130, 195, 261, 326, 391, 456}, PageCrop.samples(522));
         assertArrayEquals(new int[] {0, 1, 2}, PageCrop.samples(3));
@@ -94,6 +125,7 @@ public class PdfTest {
         assertEquals(4, PdfPosition.startPage(null, 0.5, 10));
         assertEquals(9, PdfPosition.startPage(null, 1.0, 10));
         assertEquals(0, PdfPosition.startPage(null, -1, 10));
+        assertEquals(9, PdfPosition.startPage(null, 1.5, 10));
     }
 
     @Test public void aTypedPageNumberLeadsToThatPage() {

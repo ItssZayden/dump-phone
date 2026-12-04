@@ -170,7 +170,7 @@ final class WordList {
         try (InputStream in = new FileInputStream(file)) {
             byte[] buffer = new byte[64 * 1024];
             int base = 0;
-            for (int n = in.read(buffer); n > 0; n = in.read(buffer)) {
+            for (int n = in.read(buffer); n != -1; n = in.read(buffer)) {
                 for (int i = 0; i < n; i++) scan.take(buffer[i], base + i);
                 base += n;
             }

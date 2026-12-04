@@ -6,6 +6,7 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -16,6 +17,8 @@ import java.util.zip.Deflater;
 final class StarDictFixture {
     private final Map<String, String> words = new LinkedHashMap<>();
     private final Map<String, String> synonyms = new LinkedHashMap<>();
+    private final Map<String, Integer> pointers = new LinkedHashMap<>();
+    private int cut;
     private String name = "Test";
     private String lang = "fr-fr";
     private boolean zipped = true;
@@ -30,6 +33,18 @@ final class StarDictFixture {
     /** {@code form} leads to the entry of {@code word}. */
     StarDictFixture synonym(String form, String word) {
         synonyms.put(form, word);
+        return this;
+    }
+
+    /** {@code form} leads to the headword numbered {@code index}, even when there is no such headword. */
+    StarDictFixture pointer(String form, int index) {
+        pointers.put(form, index);
+        return this;
+    }
+
+    /** The word index loses its last {@code bytes} bytes, as when a copy stopped early. */
+    StarDictFixture cutShortBy(int bytes) {
+        cut = bytes;
         return this;
     }
 
@@ -64,16 +79,9 @@ final class StarDictFixture {
             idx.write(bigEndian(definition.length, 4));
             dict.write(definition);
         }
-        List<String> forms = new ArrayList<>(synonyms.keySet());
-        forms.sort(StarDictFixture::stardictOrder);
-        ByteArrayOutputStream syn = new ByteArrayOutputStream();
-        for (String form : forms) {
-            syn.write(utf8(form));
-            syn.write(0);
-            syn.write(bigEndian(sorted.indexOf(synonyms.get(form)), 4));
-        }
-        write(new File(folder, "test.idx"), idx.toByteArray());
-        if (!forms.isEmpty()) write(new File(folder, "test.syn"), syn.toByteArray());
+        byte[] syn = syn(sorted);
+        write(new File(folder, "test.idx"), Arrays.copyOf(idx.toByteArray(), idx.size() - cut));
+        if (syn.length > 0) write(new File(folder, "test.syn"), syn);
         if (zipped) write(new File(folder, "test.dict.dz"), dictzip(dict.toByteArray(), chunk));
         else write(new File(folder, "test.dict"), dict.toByteArray());
         String ifo = "StarDict's dict ifo file\nversion=3.0.0\nbookname=" + name + "\nwordcount=" + sorted.size()
@@ -81,6 +89,21 @@ final class StarDictFixture {
                 + (wideOffsets ? "idxoffsetbits=64\n" : "") + "lang=" + lang + "\n";
         write(new File(folder, "test.ifo"), utf8(ifo));
         return folder;
+    }
+
+    /** The other forms, sorted, each with the number of its headword among {@code sorted}. */
+    private byte[] syn(List<String> sorted) throws IOException {
+        Map<String, Integer> numbers = new LinkedHashMap<>(pointers);
+        for (Map.Entry<String, String> s : synonyms.entrySet()) numbers.put(s.getKey(), sorted.indexOf(s.getValue()));
+        List<String> forms = new ArrayList<>(numbers.keySet());
+        forms.sort(StarDictFixture::stardictOrder);
+        ByteArrayOutputStream syn = new ByteArrayOutputStream();
+        for (String form : forms) {
+            syn.write(utf8(form));
+            syn.write(0);
+            syn.write(bigEndian(numbers.get(form), 4));
+        }
+        return syn.toByteArray();
     }
 
     /** stardict_strcmp: ASCII letters compared without case first, then byte by byte. */
@@ -105,6 +128,11 @@ final class StarDictFixture {
 
     /** gzip with dictzip's "RA" field: each chunk of {@code chunk} bytes can be inflated on its own. */
     static byte[] dictzip(byte[] data, int chunk) throws IOException {
+        return dictzip(data, chunk, "test.dict");
+    }
+
+    /** {@code fileName}: the original file's name kept in the header; null for a header without one. */
+    static byte[] dictzip(byte[] data, int chunk, String fileName) throws IOException {
         List<byte[]> parts = new ArrayList<>();
         Deflater deflater = new Deflater(9, true);
         for (int at = 0; at < data.length; at += chunk) {
@@ -114,8 +142,8 @@ final class StarDictFixture {
             parts.add(drain(deflater, end == data.length ? Deflater.NO_FLUSH : Deflater.FULL_FLUSH));
         }
         ByteArrayOutputStream out = new ByteArrayOutputStream();
-        out.write(new byte[] {0x1f, (byte) 0x8b, 8, 4 | 8, 0, 0, 0, 0, 2, 3});
-        int extra = 10 + 2 * parts.size();
+        out.write(new byte[] {0x1f, (byte) 0x8b, 8, (byte) (fileName == null ? 4 : 4 | 8), 0, 0, 0, 0, 2, 3});
+        int extra = 6 + 2 * parts.size();
         out.write(littleEndian(extra + 4, 2));
         out.write('R');
         out.write('A');
@@ -124,8 +152,10 @@ final class StarDictFixture {
         out.write(littleEndian(chunk, 2));
         out.write(littleEndian(parts.size(), 2));
         for (byte[] part : parts) out.write(littleEndian(part.length, 2));
-        out.write(utf8("test.dict"));
-        out.write(0);
+        if (fileName != null) {
+            out.write(utf8(fileName));
+            out.write(0);
+        }
         for (byte[] part : parts) out.write(part);
         CRC32 crc = new CRC32();
         crc.update(data);

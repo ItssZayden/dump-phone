@@ -86,6 +86,9 @@ public class EpubTest {
         assertEquals(0, BookPosition.decode("bad").chapter);
         assertEquals(0, BookPosition.decode(null).chapter);
         assertEquals(0.0, BookPosition.decode("2:x").fraction, 1e-9);
+        assertEquals(0, BookPosition.decode("x:0.5").chapter);
+        assertEquals(0.5, BookPosition.decode("x:0.5").fraction, 1e-9);
+        assertEquals(0.0, BookPosition.decode(null).fraction, 1e-9);
     }
 
     @Test public void overallProgressWeighsChaptersByTheirSize() {
