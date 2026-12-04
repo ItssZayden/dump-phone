@@ -29,6 +29,7 @@ Back gestures mirror the way in: pull down from the top of Apps, swipe right fro
 - `Books/*.epub`, `Books/*.pdf` — SumiFlow's books (a subfolder is a collection; KOReader's `*.sdr` folders are skipped); KOReader's `*.sdr/metadata.epub.lua` (`metadata.pdf.lua` for a PDF) gives the starting point of a book SumiFlow has not opened yet.
 - `Dictionnaires/<name>/` — one StarDict dictionary per folder (`.ifo`, `.idx`, optional `.syn`, `.dict.dz` or `.dict`).
 - `Manga/<series>/` — one folder per series, its chapters as CBZ files or folders of images; a lone CBZ is a one-chapter series.
+- `Books/Notes/*.md` — the highlights and notes of each book, written by SumiFlow, to read elsewhere.
 - `.dumbphone/lecture.log` — SumiFlow's reading time: "book" and "read" lines, read by the journal.
 - `.dumbphone/objectif` — the daily reading goal in minutes, read by Onde's journal and by the home screen.
 - `Podcasts/.abonnements.txt` — subscriptions, one "url TAB title" per line; first filled from `Download/podcasts.opml`.
@@ -75,6 +76,10 @@ At 1× and for music, Onde uses `MediaPlayer`. At any other speed a book or podc
   "Noter…". Menu → Notes lists them; each opens on "Y aller", "Note…" or "Supprimer". Stored under
   `notes:<file>`, one per line: position, rank, words, note (`core/reader/Highlights`). A highlight is found
   again by its words and their rank among the same words in the chapter, so it survives a change of text size.
+- **Highlights as a file** — each book's highlights and notes are also written to `Books/Notes/<book file name>.md`
+  (title, author, then under each chapter's name its passages as quotes, each followed by its note;
+  `core/reader/HighlightsExport`), when the book opens and each time one changes. It is a copy: a book left
+  without highlights loses its file.
 - **KOReader's highlights** — taken over once, the first time SumiFlow opens the book (flag
   `koreader-notes:<file>`), from `annotations` in `Books/<name>.sdr/metadata.epub.lua`; entries without `pos0`
   (bookmarks) are left out. Passages SumiFlow already has keep their own note (`core/reader/KoreaderSidecar`).

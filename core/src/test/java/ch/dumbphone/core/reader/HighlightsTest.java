@@ -3,6 +3,7 @@ package ch.dumbphone.core.reader;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import org.junit.Test;
@@ -163,5 +164,40 @@ public class HighlightsTest {
         assertTrue(KoreaderSidecar.highlights(null).isEmpty());
         assertTrue(KoreaderSidecar.highlights("return {\n    [\"percent_finished\"] = 0.5,\n}\n").isEmpty());
         assertTrue(KoreaderSidecar.highlights("[\"annotations\"] = {\n},\n").isEmpty());
+    }
+
+    // --- export as a Markdown file
+
+    private static final HighlightsExport.Chapters NAMES = new HighlightsExport.Chapters() {
+        @Override public String name(int chapter) {
+            return "Chapitre " + (chapter + 1);
+        }
+    };
+
+    @Test public void theExportHasTheBookItsChaptersAndEachPassageWithItsNote() {
+        List<Highlight> list = Arrays.asList(
+                new Highlight(0, 0.1, "un mot", 0, ""),
+                new Highlight(0, 0.5, "une phrase entière", 0, "à relire"),
+                new Highlight(2, 0.2, "plus loin", 0, ""));
+        assertEquals("# Walden\n\nThoreau\n\n"
+                + "## Chapitre 1\n\n> un mot\n\n> une phrase entière\n\nà relire\n\n"
+                + "## Chapitre 3\n\n> plus loin\n", HighlightsExport.markdown("Walden", "Thoreau", list, NAMES));
+    }
+
+    @Test public void aBookWithoutAuthorHasNoAuthorLine() {
+        List<Highlight> list = Arrays.asList(new Highlight(1, 0.1, "un mot", 0, ""));
+        assertEquals("# Notes\n\n## Chapitre 2\n\n> un mot\n", HighlightsExport.markdown("Notes", " ", list, NAMES));
+    }
+
+    @Test public void aNoteOfSeveralLinesStaysOneParagraphAndAPassageOneQuote() {
+        List<Highlight> list = Arrays.asList(new Highlight(0, 0.1, "deux\nlignes", 0, "ligne une\nligne deux"));
+        assertEquals("# T\n\n## Chapitre 1\n\n> deux lignes\n\nligne une\nligne deux\n",
+                HighlightsExport.markdown("T", "", list, NAMES));
+    }
+
+    @Test public void theExportFileIsNamedAfterTheBookFile() {
+        assertEquals("Walden.md", HighlightsExport.fileName("Walden.epub"));
+        assertEquals("Mon livre v2.md", HighlightsExport.fileName("Mon livre v2.epub"));
+        assertEquals("sans fin.md", HighlightsExport.fileName("sans fin"));
     }
 }

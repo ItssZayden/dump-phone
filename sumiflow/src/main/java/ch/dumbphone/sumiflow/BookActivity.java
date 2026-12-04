@@ -26,6 +26,7 @@ import ch.dumbphone.core.reader.Bookmark;
 import ch.dumbphone.core.reader.Bookmarks;
 import ch.dumbphone.core.reader.Highlight;
 import ch.dumbphone.core.reader.Highlights;
+import ch.dumbphone.core.reader.HighlightsExport;
 import ch.dumbphone.core.reader.KoreaderSidecar;
 import ch.dumbphone.core.reader.LayoutAnchor;
 import ch.dumbphone.core.reader.Pages;
@@ -141,6 +142,7 @@ public class BookActivity extends ReaderActivity implements ReaderMenu.Listener 
         book = opened;
         SumiFiles.append(SumiFiles.log(), ReadingLog.bookLine(key, book.pack.title, book.pack.author));
         takeKoreaderHighlights();
+        exportHighlights();
         Lexicon.prepare(this);
         prepareWeb();
         BookPosition start = startPosition();
@@ -164,6 +166,21 @@ public class BookActivity extends ReaderActivity implements ReaderMenu.Listener 
         List<Highlight> theirs = KoreaderSidecar.highlights(Streams.text(SumiFiles.koreaderSidecar(file)));
         store.saveHighlights(key, Highlights.addAll(store.highlights(key), theirs));
         store.markKoreaderTaken(key);
+    }
+
+    /** The highlights are kept, and copied as a Markdown file that can be read outside the reader. */
+    private void keepHighlights(List<Highlight> list) {
+        store.saveHighlights(key, list);
+        exportHighlights();
+    }
+
+    /** A book without highlights has no copy: an old one is removed. */
+    private void exportHighlights() {
+        List<Highlight> list = store.highlights(key);
+        File copy = SumiFiles.notesExport(file);
+        if (list.isEmpty()) copy.delete();
+        else SumiFiles.replace(copy, HighlightsExport.markdown(book.pack.title, book.pack.author, list,
+                chapter -> TableOfContents.titleOf(book.toc, book.pack.spine, chapter)));
     }
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
@@ -379,7 +396,7 @@ public class BookActivity extends ReaderActivity implements ReaderMenu.Listener 
     }
 
     private void saveHighlight(Highlight h) {
-        store.saveHighlights(key, Highlights.add(store.highlights(key), h));
+        keepHighlights(Highlights.add(store.highlights(key), h));
         paintHighlights();
     }
 
@@ -414,7 +431,7 @@ public class BookActivity extends ReaderActivity implements ReaderMenu.Listener 
     }
 
     private void deleteHighlight(List<Highlight> list, int index) {
-        store.saveHighlights(key, Highlights.remove(list, index));
+        keepHighlights(Highlights.remove(list, index));
         paintHighlights();
     }
 

@@ -1,6 +1,7 @@
 package ch.dumbphone.sumiflow;
 
 import android.os.Environment;
+import ch.dumbphone.core.reader.HighlightsExport;
 import ch.dumbphone.core.reader.ReadingLog;
 import java.io.File;
 import java.io.FileOutputStream;
@@ -36,6 +37,11 @@ public final class SumiFiles {
         return new File(book.getParentFile(), name.substring(0, dot) + ".sdr/metadata" + name.substring(dot) + ".lua");
     }
 
+    /** A book's highlights and notes as a Markdown file, under Books/Notes, named after the book's file. */
+    static File notesExport(File book) {
+        return new File(books(), "Notes/" + HighlightsExport.fileName(book.getName()));
+    }
+
     /** Closes an archive that was only read; nothing is lost if closing fails. */
     static void close(java.io.Closeable open) {
         if (open != null) closeOpen(open);
@@ -51,11 +57,20 @@ public final class SumiFiles {
 
     /** Adds to the end of the file; a full or missing card only loses this line. */
     static void append(File file, String text) {
+        write(file, text, true);
+    }
+
+    /** Puts {@code text} in place of what the file held. */
+    static void replace(File file, String text) {
+        write(file, text, false);
+    }
+
+    private static void write(File file, String text, boolean atTheEnd) {
         file.getParentFile().mkdirs();
-        try (OutputStream out = new FileOutputStream(file, true)) {
+        try (OutputStream out = new FileOutputStream(file, atTheEnd)) {
             out.write(text.getBytes("UTF-8"));
         } catch (IOException ignored) {
-            // the reading goes on; only its statistics miss this stretch
+            // the reading goes on; only this line or this copy is missing
         }
     }
 }
