@@ -65,8 +65,7 @@
     }
 
     window.sumiGo = function (page) {
-        window.scrollTo(page * width(), 0);
-    };
+        window.scrollTo(page * width(), 0);    };
 
     // Highlights the words and tells the app the page of the one chosen (the nth in the chapter); if the
     // page and the app counted differently, the first one from about where it was found.
@@ -85,7 +84,54 @@
         return near;
     }
 
+    // The browser fetches each @font-face file (regular, bold, italic...) only once some text needs it, which
+    // can be after the load event: pages counted before that would shift. So every declared face is put to
+    // use on a hidden word first, and the pages are counted once each one has replaced its fallback.
+    var PROBE = 'mmmmmwwwwwlliiAVA';
+    var FONT_WAIT_MS = 3000;
+    var FONT_POLL_MS = 50;
+
+    function fontFaces() {
+        var faces = [];
+        [].forEach.call(document.styleSheets, function (sheet) {
+            [].forEach.call(sheet.cssRules || [], function (rule) {
+                if (rule.type === 5) faces.push(rule.style);
+            });
+        });
+        return faces;
+    }
+
+    function probe(family, face) {
+        var span = document.createElementNS(XHTML, 'span');
+        span.textContent = PROBE;
+        span.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap;font-size:40px;'
+            + 'font-family:' + family + ' !important;font-weight:' + (face.fontWeight || 'normal')
+            + ';font-style:' + (face.fontStyle || 'normal');
+        document.body.appendChild(span);
+        return span;
+    }
+
+    // One pair per face: the face itself, falling back to monospace, and monospace alone.
+    function probes() {
+        return fontFaces().map(function (face) {
+            return [probe(face.fontFamily + ', monospace', face), probe('monospace', face)];
+        });
+    }
+
+    function whenFontsLoaded(then) {
+        var pairs = probes(), waited = 0;
+        (function check() {
+            var loading = pairs.some(function (pair) { return pair[0].offsetWidth === pair[1].offsetWidth; });
+            if (loading && waited < FONT_WAIT_MS) {
+                waited += FONT_POLL_MS;
+                setTimeout(check, FONT_POLL_MS);
+                return;
+            }
+            pairs.forEach(function (pair) { pair.forEach(function (span) { span.parentNode.removeChild(span); }); });            then();
+        })();
+    }
+
     window.addEventListener('load', function () {
-        setTimeout(layout, 30);
+        whenFontsLoaded(layout);
     });
 })();

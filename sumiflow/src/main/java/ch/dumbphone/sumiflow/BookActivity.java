@@ -366,7 +366,12 @@ public class BookActivity extends ThemedActivity implements ReaderMenu.Listener 
 
     private void showFound(String words, List<Found> found) {
         if (found.isEmpty()) toast("Rien trouvé pour « " + words + " »");
-        else BookDialogs.choose(this, found.size() + (found.size() == 1 ? " résultat" : " résultats"), lines(found), -1, i -> openFound(words, found.get(i)));
+        else BookDialogs.choose(this, results(found.size()), lines(found), -1, i -> openFound(words, found.get(i)));
+    }
+
+    /** "1 résultat", "2 résultats". */
+    private static String results(int count) {
+        return count + (count == 1 ? " résultat" : " résultats");
     }
 
     private String[] lines(List<Found> found) {

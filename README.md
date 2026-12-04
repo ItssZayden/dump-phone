@@ -49,6 +49,20 @@ At 1× and for music, Onde uses `MediaPlayer`. At any other speed a book or podc
 `SonicEngine`: `MediaExtractor` and `MediaCodec` decode the file, Sonic stretches the sound, and an
 `AudioTrack` plays it, on one worker thread. Open, seek and release wait for that thread to stop first.
 
+## SumiFlow reading tools
+
+- **Hyphenation** — French books only (from the book's language). `BookServer` inserts soft hyphens in words
+  of six letters or more before the page reaches the browser engine. Patterns:
+  `sumiflow/src/main/assets/sumiflow/hyph/French.pattern`, KOReader's adaptation of TeX's hyph-fr; at least
+  two letters before a break and three after it (`core/reader/Hyphenator`, `HtmlHyphenation`).
+- **Table of contents** — the EPUB 2 NCX file first; if it gives nothing, the EPUB 3 navigation page
+  (`core/reader/TableOfContents`).
+- **Bookmarks** — kept in SumiFlow's preferences under `marks:<file>` (`core/reader/Bookmarks`).
+- **Search** — ignores accents and capitals (`BookSearch.fold` keeps one character for one, so places match
+  the original text); up to 100 places, every chapter in order. Opening a place loads its chapter and gives
+  the page its rank among the matches in that chapter; `pager.js` highlights the words and turns to that
+  match's page.
+
 ## Build and install
 
 Needs JDK 17 and the Android SDK (platform 36.1, build-tools 36.1.0).
