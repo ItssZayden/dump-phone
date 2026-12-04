@@ -55,10 +55,17 @@ Le dernier commit (e6010c3, export des surlignages) n'est peut-être pas poussé
     `StarDict` et `Dictionaries` (tests renforcés, à confirmer par un nouveau passage).
   - `WordList` : 23 survivants sur 92 (relance mutator sur ce fichier pour en avoir la liste). Un agent travaillait dessus dans
     `scratchpad\agents\mutants\dump-phone` ; son travail n'est PAS intégré. Refais-le si ce dossier a disparu.
-  - `PageCrop` : 11 survivants sur 74, pas traités.
-  - Pas encore passés : `PdfPosition`, `Highlights`, `Highlight`, `KoreaderSidecar`, `BookPosition`, `DictData`,
-    et tout le code neuf : `core/shelf`, `core/learn`, `core/journal/HomeStats`, `core/reader/HighlightsExport`,
-    `LayoutAnchor`, `PdfOutline`.
+    L'agent s'est terminé sans rapport : considère ce travail comme à refaire.
+  - Passés le 4 décembre 2026, tous tués : `Highlight` (4 mutants).
+  - Passés le 4 décembre 2026, survivants pas traités (numéros de ligne du commit 9b3e7b2) :
+    - `DictData` : 14 sur 60, lignes 58, 67, 72, 85, 86, 100, 114, 135 ;
+    - `PageCrop` : 11 sur 74, lignes 21, 38, 43, 44, 46, 47, 57, 82 ;
+    - `KoreaderSidecar` : 3 sur 24, lignes 34 et 49 ;
+    - `PdfPosition` : 2 sur 14, ligne 10 ;
+    - `BookPosition` : 1 sur 41, ligne 25, et 1 mutant non couvert, ligne 34 ;
+    - `Highlights` : 1 sur 26, ligne 42.
+  - Pas encore passé, le code neuf : `core/shelf`, `core/learn`, `core/journal/HomeStats`,
+    `core/reader/HighlightsExport`, `LayoutAnchor`, `PdfOutline`.
   - Mutator ne marche pas tel quel sur ce poste (voir « Construire et tester »).
 - **Pas testé sur le téléphone** : dans Apprendre, créer ou supprimer un paquet, modifier une carte, changer
   l'objectif, la série sur plusieurs jours et les gels, les cours d'anglais et d'espagnol ; dans Onde, ouvrir un
