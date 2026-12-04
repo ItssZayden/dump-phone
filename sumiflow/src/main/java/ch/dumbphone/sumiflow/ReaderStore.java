@@ -7,7 +7,9 @@ import ch.dumbphone.core.reader.Bookmarks;
 import ch.dumbphone.core.reader.Highlight;
 import ch.dumbphone.core.reader.Highlights;
 import ch.dumbphone.core.reader.MangaMode;
+import ch.dumbphone.core.reader.PageCrop;
 import ch.dumbphone.core.reader.ReaderSettings;
+import java.io.File;
 import java.util.List;
 
 /** What SumiFlow remembers: layout settings, where each book or series stopped, and how far it is read. */
@@ -76,5 +78,18 @@ final class ReaderStore {
 
     void setMode(String key, MangaMode mode) {
         prefs.edit().putString("mode:" + key, mode.name()).apply();
+    }
+
+    /** A PDF's crop, null until found; a changed file is looked at again. */
+    float[] crop(File pdf) {
+        return PageCrop.decode(prefs.getString(cropKey(pdf), null));
+    }
+
+    void saveCrop(File pdf, float[] crop) {
+        prefs.edit().putString(cropKey(pdf), PageCrop.encode(crop)).apply();
+    }
+
+    private static String cropKey(File pdf) {
+        return "crop:" + pdf.getPath() + "|" + pdf.lastModified();
     }
 }

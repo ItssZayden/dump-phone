@@ -107,13 +107,7 @@ public class MangaActivity extends ThemedActivity {
 
     private void showPages() {
         holder.addView(pageView, new FrameLayout.LayoutParams(-1, -1));
-        indicator = Ui.text(this, "", 12, Font.MEDIUM, Palette.SECONDARY);
-        indicator.setBackground(Ui.rounded(Palette.CARD, Ui.dp(this, 10)));
-        int pad = Ui.dp(this, 6);
-        indicator.setPadding(2 * pad, pad, 2 * pad, pad);
-        FrameLayout.LayoutParams place = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-        place.bottomMargin = pad;
-        holder.addView(indicator, place);
+        indicator = PageBadge.add(this, holder);
         showPage(at.page);
     }
 

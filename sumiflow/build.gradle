@@ -2,7 +2,7 @@ plugins {
     id 'com.android.library'
 }
 
-// SumiFlow, Onde's reader: EPUB books and manga scans (CBZ or folders of images).
+// SumiFlow, Onde's reader: EPUB books, PDF documents and manga scans (CBZ or folders of images).
 android {
     namespace 'ch.dumbphone.sumiflow'
     configureAndroid(it)
@@ -11,4 +11,6 @@ android {
 dependencies {
     implementation project(':core')
     implementation project(':ui')
+    // 1.19.0 is MuPDF's last version for Android 4.4 (later ones need Android 5). AGPL.
+    implementation 'com.artifex.mupdf:fitz:1.19.0'
 }

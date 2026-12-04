@@ -50,7 +50,11 @@ public final class LibraryPage {
     }
 
     public void showBooks() {
-        show(this::books, "Copiez des livres EPUB dans le dossier Books du téléphone.", file -> BookActivity.open(activity, file));
+        show(this::books, "Copiez des livres EPUB ou PDF dans le dossier Books du téléphone.", this::openBook);
+    }
+
+    private void openBook(File file) {
+        if (Shelf.isPdf(file)) PdfActivity.open(activity, file); else BookActivity.open(activity, file);
     }
 
     public void showManga() {

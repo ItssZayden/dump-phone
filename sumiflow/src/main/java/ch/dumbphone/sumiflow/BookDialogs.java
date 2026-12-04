@@ -3,6 +3,7 @@ package ch.dumbphone.sumiflow;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.text.Html;
+import android.text.InputType;
 import android.widget.EditText;
 import ch.dumbphone.core.reader.TocEntry;
 import ch.dumbphone.ui.Palette;
@@ -108,6 +109,20 @@ final class BookDialogs {
         dialog.setTitle("Chercher dans le livre")
                 .setView(field)
                 .setPositiveButton("Chercher", (d, w) -> query.typed(field.getText().toString().trim()))
+                .setNegativeButton("Annuler", null)
+                .show();
+    }
+
+    /** A page number, for a PDF of {@code pages} pages. */
+    static void askPage(Context context, int pages, Query query) {
+        AlertDialog.Builder dialog = new AlertDialog.Builder(context, Palette.dialogTheme());
+        final EditText field = Ui.dialogField(dialog);
+        field.setSingleLine(true);
+        field.setInputType(InputType.TYPE_CLASS_NUMBER);
+        field.setHint("1 à " + pages);
+        dialog.setTitle("Aller à la page")
+                .setView(field)
+                .setPositiveButton("Aller", (d, w) -> query.typed(field.getText().toString()))
                 .setNegativeButton("Annuler", null)
                 .show();
     }

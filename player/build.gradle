@@ -10,6 +10,8 @@ android {
         targetSdk 36
         versionCode 1
         versionName '1.0'
+        // The phone's processor: MuPDF's native code for other ones would only make the app larger.
+        ndk { abiFilters 'armeabi-v7a' }
     }
 }
 

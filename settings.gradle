@@ -10,6 +10,11 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        // MuPDF, which draws PDF pages; only its own packages come from here.
+        maven {
+            url 'https://maven.ghostscript.com'
+            content { includeGroup 'com.artifex.mupdf' }
+        }
     }
 }
 rootProject.name = 'dumbphone'
