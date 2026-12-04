@@ -4,18 +4,22 @@ import android.app.Activity;
 import android.view.View;
 import android.widget.LinearLayout;
 import ch.dumbphone.core.reader.MangaPosition;
+import ch.dumbphone.core.shelf.ShelfItem;
+import ch.dumbphone.core.shelf.Shelving;
 import ch.dumbphone.ui.Async;
 import ch.dumbphone.ui.Font;
 import ch.dumbphone.ui.Palette;
-import ch.dumbphone.ui.ProgressLine;
+import ch.dumbphone.ui.ShelfCard;
+import ch.dumbphone.ui.ShelfView;
 import ch.dumbphone.ui.Ui;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
-/** SumiFlow's shelves, shown in Onde's "Lecture" tab: the books, or the manga series, the last read first. */
-public final class LibraryPage {
+/** SumiFlow's shelves, shown in Onde's "Lecture" tab: the books, filed, or the manga series, the last read first. */
+public final class LibraryPage implements ShelfView.Host {
     /** One card on a shelf. */
     private static final class Item {
         final File file;
@@ -42,6 +46,8 @@ public final class LibraryPage {
     private final Activity activity;
     private final LinearLayout page;
     private final ReaderStore store;
+    /** The book files by their key, filled while the shelf is read. */
+    private final Map<String, File> files = new ConcurrentHashMap<>();
 
     public LibraryPage(Activity activity, LinearLayout page) {
         this.activity = activity;
@@ -49,8 +55,9 @@ public final class LibraryPage {
         this.store = new ReaderStore(activity);
     }
 
+    /** The books, filed: those being read on top, the rest in folded groups. */
     public void showBooks() {
-        show(this::books, "Copiez des livres EPUB ou PDF dans le dossier Books du téléphone.", this::openBook);
+        Async.load(this::bookItems, this::renderBooks);
     }
 
     private void openBook(File file) {
@@ -66,18 +73,33 @@ public final class LibraryPage {
         Async.load(shelf, items -> render(items, emptyHint, opener));
     }
 
-    private List<Item> books() {
-        List<Item> items = new ArrayList<>();
-        for (File f : Shelf.books()) items.add(book(f));
-        return lastFirst(items);
+    private List<ShelfItem> bookItems() {
+        List<ShelfItem> items = new ArrayList<>();
+        for (File f : Shelf.books()) items.add(bookItem(f));
+        return items;
     }
 
-    private Item book(File f) {
+    private ShelfItem bookItem(File f) {
+        files.put(f.getName(), f);
         String[] info = Shelf.titleAndAuthor(activity, f);
-        double progress = Shelf.progress(store, f);
-        String author = info.length > 1 ? info[1] : "";
-        return new Item(f, f.getName(), author.toUpperCase(Locale.FRENCH), info[0], Math.round(progress * 100) + " %",
-                progress);
+        return new ShelfItem(f.getName(), info[0], info.length > 1 ? info[1] : "",
+                Shelving.collection(SumiFiles.books().getPath(), f.getPath()), Shelf.progress(store, f));
+    }
+
+    private void renderBooks(List<ShelfItem> items) {
+        page.removeAllViews();
+        if (items.isEmpty()) page.addView(Ui.text(activity, "Copiez des livres EPUB ou PDF dans le dossier Books du "
+                + "téléphone ; un sous-dossier fait une collection.", 17, Font.REGULAR, Palette.SECONDARY));
+        else new ShelfView(activity, page, "books", this).show(items, store.recent());
+    }
+
+    @Override public void open(ShelfItem item) {
+        openBook(files.get(item.key));
+    }
+
+    /** A book's line says its author and how far it is; nothing more. */
+    @Override public String note(ShelfItem item) {
+        return "";
     }
 
     private List<Item> series() {
@@ -116,20 +138,7 @@ public final class LibraryPage {
     }
 
     private View card(final Item item, final Opener opener) {
-        LinearLayout card = Ui.column(activity);
-        card.setBackground(Ui.card(activity));
-        int pad = Ui.dp(activity, 18);
-        card.setPadding(pad, pad, pad, pad);
-        card.addView(Ui.text(activity, item.caption, 12, Font.MEDIUM, Palette.ACCENT));
-        card.addView(Ui.gap(activity, 6));
-        card.addView(Ui.text(activity, item.title, 20, Font.BOLD, Palette.LABEL));
-        card.addView(Ui.gap(activity, 14));
-        ProgressLine line = new ProgressLine(activity);
-        line.setProgress(item.progress);
-        card.addView(line, Ui.matchWidth());
-        card.addView(Ui.gap(activity, 8));
-        card.addView(Ui.text(activity, item.footer, 13, Font.MEDIUM, Palette.SECONDARY));
-        card.setOnClickListener(v -> opener.open(item.file));
-        return card;
+        return ShelfCard.make(activity, item.caption, item.title, item.progress, item.footer, "",
+                v -> opener.open(item.file));
     }
 }

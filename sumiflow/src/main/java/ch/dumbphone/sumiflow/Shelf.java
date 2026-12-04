@@ -12,14 +12,29 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 
-/** What is on the SD card: EPUB books and PDF documents under Books/, manga series under Manga/ (a folder, or a lone CBZ). */
+/** What is on the SD card: EPUB books and PDF documents under Books/ (its subfolders are collections), manga series under Manga/ (a folder, or a lone CBZ). */
 final class Shelf {
     private Shelf() {}
 
     static List<File> books() {
         List<File> books = new ArrayList<>();
-        for (File f : orEmpty(SumiFiles.books().listFiles())) addIf(books, f, isPdf(f) || endsWith(f, ".epub"));
+        addBooks(books, SumiFiles.books());
         return sorted(books);
+    }
+
+    private static void addBooks(List<File> books, File folder) {
+        for (File f : orEmpty(folder.listFiles())) {
+            if (isCollection(f)) addBooks(books, f); else addIf(books, f, isBook(f));
+        }
+    }
+
+    private static boolean isBook(File f) {
+        return isPdf(f) || endsWith(f, ".epub");
+    }
+
+    /** A folder of books; KOReader's "Title.sdr" folders and hidden ones are not. */
+    private static boolean isCollection(File f) {
+        return f.isDirectory() && !f.getName().startsWith(".") && !f.getName().endsWith(".sdr");
     }
 
     static boolean isPdf(File f) {

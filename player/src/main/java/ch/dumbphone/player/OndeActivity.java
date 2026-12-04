@@ -23,7 +23,7 @@ import ch.dumbphone.sumiflow.LibraryPage;
 import ch.dumbphone.ui.Async;
 import ch.dumbphone.ui.Font;
 import ch.dumbphone.ui.Palette;
-import ch.dumbphone.ui.ProgressLine;
+import ch.dumbphone.ui.ShelfCard;
 import ch.dumbphone.ui.Slides;
 import ch.dumbphone.ui.Tabs;
 import ch.dumbphone.ui.ThemedActivity;
@@ -86,7 +86,7 @@ public class OndeActivity extends ThemedActivity {
         page.addView(Ui.gap(this, 10));
         reading = Tabs.of(this, this::showReading, "Livres", "Manga", "Journal");
         page.addView(reading, Ui.matchWidth());
-        listening = Tabs.of(this, this::showListening, "Livres", "Podcasts", "Musique");
+        listening = Tabs.of(this, this::showListening, "Livres audio", "Podcasts", "Musique");
         page.addView(listening, Ui.matchWidth());
         page.addView(Ui.gap(this, 18));
         content = Ui.column(this);
@@ -164,7 +164,9 @@ public class OndeActivity extends ThemedActivity {
     }
 
     private void showBooks() {
-        renderShelf(shelves.books, "Bibliothèque", "Copiez des livres audio dans Music/Livres audio, un dossier par livre.");
+        if (shelves.books.isEmpty()) content.addView(Ui.text(this, "Copiez des livres audio dans Music/Livres audio, un "
+                + "dossier par livre ; un dossier de livres fait une collection.", 17, Font.REGULAR, Palette.SECONDARY));
+        else new AudioShelf(this, positions, shelves.books).show(content);
     }
 
     /** Albums and artists open their own screens; below, every song A to Z. */
@@ -317,31 +319,9 @@ public class OndeActivity extends ThemedActivity {
 
     private View card(final Audiobook book, final String path) {
         Position at = positions.of(book);
-        LinearLayout card = Ui.column(this);
-        card.setBackground(Ui.card(this));
-        int pad = Ui.dp(this, 18);
-        card.setPadding(pad, pad, pad, pad);
-        card.addView(Ui.text(this, book.author.toUpperCase(Locale.FRENCH), 12, Font.MEDIUM, Palette.ACCENT));
-        card.addView(Ui.gap(this, 6));
-        card.addView(Ui.text(this, book.name, 20, Font.BOLD, Palette.LABEL));
-        card.addView(Ui.gap(this, 16));
-        ProgressLine line = new ProgressLine(this);
-        line.setProgress(book.progress(at));
-        card.addView(line, Ui.matchWidth());
-        card.addView(Ui.gap(this, 8));
-        card.addView(footer(book, at), Ui.matchWidth());
-        card.setOnClickListener(v -> startActivity(new Intent(this, PlayerActivity.class)
-                .putExtra(PlayerActivity.EXTRA_PATH, path)));
-        return card;
-    }
-
-    private View footer(Audiobook book, Position at) {
-        LinearLayout footer = new LinearLayout(this);
-        footer.addView(Ui.text(this, footerLeft(book), 13, Font.MEDIUM, Palette.SECONDARY),
-                new LinearLayout.LayoutParams(0, -2, 1f));
-        footer.addView(Ui.text(this, Durations.human(book.remainingMs(at) / 1000) + " restantes", 13,
-                Font.MEDIUM, Palette.SECONDARY));
-        return footer;
+        return ShelfCard.make(this, book.author, book.name, book.progress(at), footerLeft(book),
+                Durations.human(book.remainingMs(at) / 1000) + " restantes",
+                v -> startActivity(new Intent(this, PlayerActivity.class).putExtra(PlayerActivity.EXTRA_PATH, path)));
     }
 
     /** Books show their chapter count; episodes show their download date, and whether they were heard. */

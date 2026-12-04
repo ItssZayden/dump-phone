@@ -6,7 +6,7 @@ listening device. Apple-like look with three themes (Sombre, Liseuse, Crème) an
 | App | Package | What it does |
 |---|---|---|
 | Accueil | `ch.dumbphone.launcher` | Home screen: the user's quote (`**bold**`, `_italic_`, `*accent colour*`; three sizes), five pinned apps, and a "now playing" card with previous / play-pause / next for whatever Onde plays. Swipe up: all apps (tabs Apps / Masquées, Réglages). Swipe right: Onde. Swipe left: Notes (search, pinned notes, `- [ ]` checkboxes, a 30-day trash, size and font in Réglages). Browsers and YouTube open only after a 10-second pause. On first start Onde and Markor are pinned; AntennaPod, Vinyl and KISS are hidden once (Onde and the home screen replace them), and so is KOReader, whose pin goes to Onde (`FirstRun.ondeForKoreader`); each can be shown again from Masquées. |
-| Onde | `ch.dumbphone.player` | Tab **Lecture**: SumiFlow, the reader (Livres: EPUB books and PDF documents; Manga: CBZ or folders of images), and the reading journal from SumiFlow's log and KOReader's statistics (books read under a minute and the KOReader guide left out), with a daily goal ring (tap it to choose 10–60 min). Tab **Écoute**: audiobooks (`Music/Livres audio/<Author - Title>/`), podcasts (subscribe by RSS link, refresh, download, listen; refreshed every night at 03:00 on Wi-Fi; episodes heard to the end are marked "Écouté" and, if chosen, deleted 7 days later) and music (songs A–Z, albums, artists, shuffle, repeat). The player shows the file's embedded cover, and books and podcasts play at 0.75× to 2× (Sonic). Swipe left to go home. |
+| Onde | `ch.dumbphone.player` | Tab **Lecture**: SumiFlow, the reader (Livres: EPUB books and PDF documents, filed by state, author or collection; Manga: CBZ or folders of images), and the reading journal from SumiFlow's log and KOReader's statistics (books read under a minute and the KOReader guide left out), with a daily goal ring (tap it to choose 10–60 min). Tab **Écoute**: audiobooks (`Music/Livres audio/<Author - Title>/`, filed like the books; a folder of book folders is a collection), podcasts (subscribe by RSS link, refresh, download, listen; refreshed every night at 03:00 on Wi-Fi; episodes heard to the end are marked "Écouté" and, if chosen, deleted 7 days later) and music (songs A–Z, albums, artists, shuffle, repeat). The player shows the file's embedded cover, and books and podcasts play at 0.75× to 2× (Sonic). Swipe left to go home. |
 
 Back gestures mirror the way in: pull down from the top of Apps, swipe right from Notes, swipe left from Onde.
 
@@ -23,7 +23,7 @@ Back gestures mirror the way in: pull down from the top of Apps, swipe right fro
 
 - `.dumbphone/theme.txt` — the theme, written by Accueil, read by both apps.
 - `Notes/*.txt` — notes, one file each; `Notes/.corbeille/<deletion time>__<name>.txt` — the trash.
-- `Books/*.epub`, `Books/*.pdf` — SumiFlow's books; KOReader's `*.sdr/metadata.epub.lua` (`metadata.pdf.lua` for a PDF) gives the starting point of a book SumiFlow has not opened yet.
+- `Books/*.epub`, `Books/*.pdf` — SumiFlow's books (a subfolder is a collection; KOReader's `*.sdr` folders are skipped); KOReader's `*.sdr/metadata.epub.lua` (`metadata.pdf.lua` for a PDF) gives the starting point of a book SumiFlow has not opened yet.
 - `Dictionnaires/<name>/` — one StarDict dictionary per folder (`.ifo`, `.idx`, optional `.syn`, `.dict.dz` or `.dict`).
 - `Manga/<series>/` — one folder per series, its chapters as CBZ files or folders of images; a lone CBZ is a one-chapter series.
 - `.dumbphone/lecture.log` — SumiFlow's reading time: "book" and "read" lines, read by the journal.
@@ -125,6 +125,8 @@ After installing the launcher, choose "Accueil" in Settings → Home screen type
 - **Subscription** — a followed show, identified by its feed address.
 - **Chapter position** — in a book, a chapter and the share of it already read (0 to 1), so a font change keeps the place.
 - **Crop** — the part of a PDF page kept on screen, as shares of its width and height; the same for every page.
+- **Shelf** — the books, or the audiobooks, filed: up to three being read on top (the last opened as a large card), the rest in folded groups by state, author or collection (`core/shelf`, `ui/ShelfView`).
+- **Collection** — the folder a book sits in under `Books/` or `Music/Livres audio/`; "Sans collection" at the root.
 - **Manga mode** — Pages (right to left, one page at a time) or Défilement (one vertical strip); kept per series.
 - **Listened** — an episode or book played to its last 30 seconds; marked once, with the date.
 - **Reading goal** — minutes of reading a day; the ring fills with today's time.

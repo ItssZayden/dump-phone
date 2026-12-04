@@ -9,11 +9,14 @@ import ch.dumbphone.core.reader.Highlights;
 import ch.dumbphone.core.reader.MangaMode;
 import ch.dumbphone.core.reader.PageCrop;
 import ch.dumbphone.core.reader.ReaderSettings;
+import ch.dumbphone.core.shelf.Recent;
 import java.io.File;
 import java.util.List;
 
 /** What SumiFlow remembers: layout settings, where each book or series stopped, and how far it is read. */
 final class ReaderStore {
+    private static final int RECENT = 12;
+
     private final SharedPreferences prefs;
 
     ReaderStore(Context context) {
@@ -35,7 +38,12 @@ final class ReaderStore {
 
     void savePosition(String key, String position, double progress) {
         prefs.edit().putString("pos:" + key, position).putFloat("progress:" + key, (float) progress)
-                .putString("last", key).apply();
+                .putString("last", key).putString("recent", Recent.encode(Recent.push(recent(), key, RECENT))).apply();
+    }
+
+    /** The books and series opened last, the latest first; before the list existed, only the last one was kept. */
+    List<String> recent() {
+        return Recent.decode(prefs.getString("recent", prefs.getString("last", "")));
     }
 
     double progress(String key) {

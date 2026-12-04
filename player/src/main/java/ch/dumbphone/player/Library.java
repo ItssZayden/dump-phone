@@ -15,7 +15,7 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * Books are folders under Music/Livres audio, one folder per book. Podcast episodes are the files Onde
+ * Books are folders under Music/Livres audio, one folder per book; a folder of book folders is a collection. Podcast episodes are the files Onde
  * downloaded under Podcasts/, plus those AntennaPod downloaded before, one folder per show.
  */
 final class Library {
@@ -24,7 +24,7 @@ final class Library {
 
     private Library() {}
 
-    private static File booksRoot() {
+    static File booksRoot() {
         return new File(Environment.getExternalStorageDirectory(), "Music/Livres audio");
     }
 
@@ -35,9 +35,16 @@ final class Library {
     /** Book folders, in natural order. */
     static List<File> bookFolders() {
         List<File> folders = new ArrayList<>();
-        Collections.addAll(folders, orEmpty(booksRoot().listFiles(FOLDERS)));
+        addBooks(folders, booksRoot());
         Collections.sort(folders, (a, b) -> NaturalOrder.INSTANCE.compare(a.getName(), b.getName()));
         return folders;
+    }
+
+    /** A folder with audio files is a book; one without is a collection, and its folders are looked at in turn. */
+    private static void addBooks(List<File> folders, File parent) {
+        for (File f : orEmpty(parent.listFiles(FOLDERS))) {
+            if (orEmpty(f.listFiles(AUDIO)).length > 0) folders.add(f); else addBooks(folders, f);
+        }
     }
 
     /** Every downloaded episode, Onde's own and any AntennaPod left, newest first. */
