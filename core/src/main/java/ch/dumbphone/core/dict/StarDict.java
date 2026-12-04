@@ -1,10 +1,8 @@
 package ch.dumbphone.core.dict;
 
-import java.io.ByteArrayOutputStream;
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.IOException;
-import java.io.InputStream;
+import java.io.RandomAccessFile;
 import java.nio.charset.Charset;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -63,7 +61,7 @@ public final class StarDict {
     private void addEntries(List<WordList.Record> entries, byte[] word) throws IOException {
         for (WordList.Record entry : idx.find(word)) addOnce(entries, entry);
         for (WordList.Record form : syn == null ? new ArrayList<WordList.Record>() : syn.find(word)) {
-            addOnce(entries, idx.at(bigEndian(form.tail, 0, 4)));
+            addOnce(entries, idx.at((int) bigEndian(form.tail, 0, 4)));
         }
     }
 
@@ -82,17 +80,13 @@ public final class StarDict {
 
     private Definition definition(WordList.Record entry) throws IOException {
         int sizeAt = wideOffsets ? 8 : 4;
-        long offset = wideOffsets ? bigEndianLong(entry.tail) : bigEndian(entry.tail, 0, 4) & 0xffffffffL;
-        byte[] text = dict.read(offset, bigEndian(entry.tail, sizeAt, 4));
+        byte[] text = dict.read(bigEndian(entry.tail, 0, sizeAt), (int) bigEndian(entry.tail, sizeAt, 4));
         return new Definition(name, new String(entry.word, UTF8), new String(text, UTF8));
     }
 
-    private static long bigEndianLong(byte[] bytes) {
-        return (long) bigEndian(bytes, 0, 4) << 32 | bigEndian(bytes, 4, 4) & 0xffffffffL;
-    }
-
-    private static int bigEndian(byte[] bytes, int from, int size) {
-        int value = 0;
+    /** The unsigned number in {@code size} bytes, highest byte first. */
+    private static long bigEndian(byte[] bytes, int from, int size) {
+        long value = 0;
         for (int i = from; i < from + size; i++) value = value << 8 | bytes[i] & 0xff;
         return value;
     }
@@ -114,11 +108,10 @@ public final class StarDict {
     }
 
     private static byte[] readAll(File file) throws IOException {
-        try (InputStream in = new FileInputStream(file)) {
-            ByteArrayOutputStream out = new ByteArrayOutputStream();
-            byte[] buffer = new byte[4096];
-            for (int n = in.read(buffer); n > 0; n = in.read(buffer)) out.write(buffer, 0, n);
-            return out.toByteArray();
+        try (RandomAccessFile in = new RandomAccessFile(file, "r")) {
+            byte[] bytes = new byte[(int) in.length()];
+            in.readFully(bytes);
+            return bytes;
         }
     }
 }

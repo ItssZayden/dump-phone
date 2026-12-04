@@ -175,6 +175,10 @@ public class DictionaryTest {
         assertNull(StarDict.open(tmp.newFolder(), cache()));
     }
 
+    @Test public void aMissingFolderIsNoDictionary() throws IOException {
+        assertNull(StarDict.open(new File(tmp.getRoot(), "absent"), cache()));
+    }
+
     // --- several dictionaries
 
     @Test public void monolingualDictionariesComeFirstThenByNameWhateverTheCase() throws IOException {

@@ -12,6 +12,7 @@ import android.widget.TextView;
 import ch.dumbphone.core.journal.WeekBars;
 import ch.dumbphone.core.launcher.Swipe;
 import ch.dumbphone.core.learn.LearnProgress;
+import ch.dumbphone.core.learn.Lesson;
 import ch.dumbphone.core.learn.Levels;
 import ch.dumbphone.core.learn.Session;
 import ch.dumbphone.ui.Async;
@@ -29,7 +30,7 @@ import java.util.List;
 
 /**
  * Apprendre, left of home: the game's state (the streak and its flame, the day's goal, the level) above the
- * decks of cards, each saying how many cards wait today.
+ * language courses, each at its next lesson, and the decks of cards, each saying how many cards wait today.
  */
 public class LearnActivity extends ThemedActivity {
     /** What the screen shows, read off the main thread. */
@@ -39,9 +40,19 @@ public class LearnActivity extends ThemedActivity {
         final long today = LearnStore.today();
         final List<File> decks = LearnStore.decks();
         final List<String> waiting = new ArrayList<>();
+        final List<File> courses = LearnStore.courses();
+        /** Under each course: the lesson it is at, or that it is finished. */
+        final List<String> lessons = new ArrayList<>();
 
         Home() {
             for (File deck : decks) waiting.add(Session.waiting(LearnStore.cards(deck), LearnStore.states(deck), today));
+            for (File course : courses) lessons.add(lessonOf(course));
+        }
+
+        private static String lessonOf(File course) {
+            int count = Lesson.count(LearnStore.cards(course));
+            int done = LearnStore.lessonsDone(course);
+            return done >= count ? "Terminé  ·  " + count + " leçons" : Lesson.title(done, count);
         }
     }
 
@@ -73,12 +84,31 @@ public class LearnActivity extends ThemedActivity {
         content.removeAllViews();
         content.addView(gameCard(home), Ui.matchWidth());
         content.addView(Ui.gap(this, 24));
+        content.addView(Ui.caption(this, "Langues"));
+        content.addView(Ui.gap(this, 8));
+        addCoursesOrHint(home);
+        content.addView(Ui.gap(this, 14));
         content.addView(Ui.caption(this, "Paquets de cartes"));
         content.addView(Ui.gap(this, 8));
         addHintIfEmpty(home.decks);
         for (int i = 0; i < home.decks.size(); i++) addDeck(home.decks.get(i), home.waiting.get(i));
         content.addView(Ui.gap(this, 8));
         content.addView(Ui.actionButton(this, "+  Nouveau paquet", v -> askDeckName()), Ui.matchWidth());
+    }
+
+    private void addCoursesOrHint(Home home) {
+        if (home.courses.isEmpty()) content.addView(Ui.text(this, "Copiez des cours dans le dossier Apprendre/Langues "
+                + "(une phrase par ligne : français, tabulation, traduction).", 15, Font.REGULAR, Palette.SECONDARY));
+        for (int i = 0; i < home.courses.size(); i++) addCourse(home.courses.get(i), home.lessons.get(i));
+    }
+
+    /** A finished course opens nothing: its sentences live on in the cards. */
+    private void addCourse(final File course, final String lesson) {
+        addCard(LearnStore.name(course), lesson, v -> openLesson(course, lesson));
+    }
+
+    private void openLesson(File course, String lesson) {
+        if (lesson.startsWith("Leçon")) LessonActivity.open(this, course);
     }
 
     private void addHintIfEmpty(List<File> decks) {
@@ -147,11 +177,16 @@ public class LearnActivity extends ThemedActivity {
     }
 
     private void addDeck(final File deck, String waiting) {
+        addCard(LearnStore.name(deck), waiting, v -> DeckActivity.open(this, deck));
+    }
+
+    /** A deck or a course: its name, and a line about what waits in it. */
+    private void addCard(String name, String note, View.OnClickListener open) {
         LinearLayout card = card();
-        card.addView(Ui.text(this, LearnStore.name(deck), 20, Font.BOLD, Palette.LABEL));
+        card.addView(Ui.text(this, name, 20, Font.BOLD, Palette.LABEL));
         card.addView(Ui.gap(this, 6));
-        card.addView(Ui.text(this, waiting, 13, Font.MEDIUM, Palette.SECONDARY));
-        card.setOnClickListener(v -> DeckActivity.open(this, deck));
+        card.addView(Ui.text(this, note, 13, Font.MEDIUM, Palette.SECONDARY));
+        card.setOnClickListener(open);
         content.addView(card, Ui.matchWidth());
         content.addView(Ui.gap(this, 10));
     }

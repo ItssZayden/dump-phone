@@ -21,7 +21,8 @@ import java.util.Map;
 import java.util.TimeZone;
 
 /**
- * Apprendre's files on the SD card. Decks are text files under Apprendre/Cartes, one card per line, which the
+ * Apprendre's files on the SD card. Language courses are text files under Apprendre/Langues. Decks are text
+ * files under Apprendre/Cartes, one card per line, which the
  * reader may also write or copy there (.tsv, .csv, .txt). What the cards remember and the game's progress are
  * under Apprendre/.suivi, so they survive a reinstall.
  */
@@ -92,6 +93,38 @@ final class LearnStore {
     static void delete(File deck) {
         kept(deck.getName()).delete();
         deck.delete();
+    }
+
+    // --- language courses
+
+    /** Courses are files like decks, their sentences in learning order: French, tab, the language learnt. */
+    static List<File> courses() {
+        List<File> courses = new ArrayList<>();
+        File[] files = new File(root(), "Langues").listFiles();
+        for (File f : files == null ? new File[0] : files) addIfDeck(courses, f);
+        Collections.sort(courses, (a, b) -> NaturalOrder.INSTANCE.compare(a.getName(), b.getName()));
+        return courses;
+    }
+
+    /** How many lessons of the course are done. */
+    static int lessonsDone(File course) {
+        String kept = Streams.text(LearnStore.kept("cours-" + course.getName())).trim();
+        return kept.matches("[0-9]{1,6}") ? Integer.parseInt(kept) : 0;
+    }
+
+    static void saveLessonsDone(File course, int lessons) {
+        write(kept("cours-" + course.getName()), String.valueOf(lessons));
+    }
+
+    /** A sentence got wrong in a lesson joins the deck of that language, to be reviewed like any card. */
+    static void addMistake(File course, Card phrase) {
+        File deck = newDeck("Langues - " + name(course));
+        List<Card> cards = cards(deck);
+        for (Card card : cards) {
+            if (card.front.equals(phrase.front)) return;
+        }
+        cards.add(phrase);
+        saveCards(deck, cards);
     }
 
     /** The game's progress, with the days missed since last time covered by freezes when they can be. */
