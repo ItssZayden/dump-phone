@@ -18,4 +18,6 @@ dependencies {
     implementation project(':ui')
     // The reading journal's numbers, for the streak line of the home screen.
     implementation project(':journal')
+    // Apprendre, the cards, left of home.
+    implementation project(':learn')
 }

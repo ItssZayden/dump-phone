@@ -18,4 +18,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = 'dumbphone'
-include ':core', ':ui', ':launcher', ':journal', ':sumiflow', ':player'
+include ':core', ':ui', ':launcher', ':journal', ':sumiflow', ':player', ':learn'

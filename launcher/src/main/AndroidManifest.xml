@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Notes and the shared theme file live on the SD card. -->
+    <!-- The cards of Apprendre and the shared theme file live on the SD card. -->
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
     <!-- Defined by Onde: lets the home screen show and control what Onde plays. -->
     <uses-permission android:name="ch.dumbphone.permission.PLAYER" />
@@ -24,10 +24,5 @@
         </activity>
         <activity android:name=".DrawerActivity" android:screenOrientation="portrait" />
         <activity android:name=".SettingsActivity" android:screenOrientation="portrait" />
-        <activity android:name=".NotesActivity" android:screenOrientation="portrait" android:windowSoftInputMode="stateHidden" />
-        <activity
-            android:name=".NoteActivity"
-            android:screenOrientation="portrait"
-            android:windowSoftInputMode="stateVisible|adjustResize" />
     </application>
 </manifest>

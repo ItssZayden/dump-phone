@@ -28,7 +28,7 @@ public final class WeekBars {
     }
 
     /** A streak in words: {@code none} for no day, {@code one} for a single day, else the count and {@code many}. */
-    static String counted(int days, String none, String one, String many) {
+    public static String counted(int days, String none, String one, String many) {
         if (days == 0) return none;
         return days == 1 ? one : days + many;
     }

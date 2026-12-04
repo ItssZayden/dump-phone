@@ -7,23 +7,18 @@ import ch.dumbphone.core.launcher.DrawerAction;
 import ch.dumbphone.core.launcher.FirstRun;
 import ch.dumbphone.core.launcher.Pins;
 import ch.dumbphone.core.launcher.QuoteSize;
-import ch.dumbphone.core.notes.NoteFont;
-import ch.dumbphone.core.notes.NoteSize;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-/** The launcher's saved choices: pinned and hidden apps, the quote, and how notes look. */
+/** The launcher's saved choices: pinned and hidden apps, and the quote. */
 final class Store implements DrawerAction.Target {
     private static final String PINS = "pins";
     private static final String HIDDEN = "hidden";
     private static final String QUOTE = "quote";
     private static final String QUOTE_SIZE = "quoteSize";
-    private static final String PINNED_NOTES = "pinnedNotes";
     private static final String REPLACED_HIDDEN = "replacedHidden";
     private static final String KOREADER_REPLACED = "koreaderReplaced";
-    private static final String NOTE_SIZE = "noteSize";
-    private static final String NOTE_FONT = "noteFont";
 
     private final SharedPreferences prefs;
 
@@ -102,31 +97,6 @@ final class Store implements DrawerAction.Target {
 
     @Override public void setHidden(String key, boolean hide) {
         editSet(HIDDEN, key, hide);
-    }
-
-    /** File names of the notes pinned on top of the list. */
-    Set<String> pinnedNotes() {
-        return set(PINNED_NOTES);
-    }
-
-    void togglePinnedNote(String name) {
-        editSet(PINNED_NOTES, name, !pinnedNotes().contains(name));
-    }
-
-    NoteSize noteSize() {
-        return NoteSize.decode(prefs.getString(NOTE_SIZE, null));
-    }
-
-    void setNoteSize(NoteSize size) {
-        prefs.edit().putString(NOTE_SIZE, size.name()).apply();
-    }
-
-    NoteFont noteFont() {
-        return NoteFont.decode(prefs.getString(NOTE_FONT, null));
-    }
-
-    void setNoteFont(NoteFont font) {
-        prefs.edit().putString(NOTE_FONT, font.name()).apply();
     }
 
     private Set<String> set(String key) {

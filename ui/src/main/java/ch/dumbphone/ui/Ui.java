@@ -58,6 +58,17 @@ public final class Ui {
         return states;
     }
 
+    /** A wide button on a card background, its label centred in the accent colour. */
+    public static TextView actionButton(Context context, String label, View.OnClickListener action) {
+        TextView button = text(context, label, 15, Font.MEDIUM, Palette.ACCENT);
+        button.setGravity(android.view.Gravity.CENTER);
+        int pad = dp(context, 14);
+        button.setPadding(pad, pad, pad, pad);
+        button.setBackground(card(context));
+        button.setOnClickListener(action);
+        return button;
+    }
+
     /** Transparent row background that shows the press. */
     public static Drawable pressable(Context context) {
         StateListDrawable states = new StateListDrawable();

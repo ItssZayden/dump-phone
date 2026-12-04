@@ -1,6 +1,5 @@
 package ch.dumbphone.journal;
 
-import android.app.AlertDialog;
 import android.content.Context;
 import android.view.Gravity;
 import android.view.View;
@@ -13,6 +12,7 @@ import ch.dumbphone.core.journal.ReadingGoal;
 import ch.dumbphone.core.journal.WeekBars;
 import ch.dumbphone.ui.Async;
 import ch.dumbphone.ui.Font;
+import ch.dumbphone.ui.GoalDialog;
 import ch.dumbphone.ui.Palette;
 import ch.dumbphone.ui.ProgressLine;
 import ch.dumbphone.ui.RingView;
@@ -105,12 +105,7 @@ public final class JournalPage {
     }
 
     private void chooseGoal() {
-        String[] labels = new String[ReadingGoal.CHOICES.length];
-        for (int i = 0; i < labels.length; i++) labels[i] = ReadingGoal.CHOICES[i] + " minutes par jour";
-        new AlertDialog.Builder(context, Palette.dialogTheme())
-                .setTitle("Objectif de lecture")
-                .setItems(labels, (d, which) -> saveGoal(ReadingGoal.CHOICES[which]))
-                .show();
+        GoalDialog.show(context, "Objectif de lecture", ReadingGoal.CHOICES, " minutes par jour", this::saveGoal);
     }
 
     private void saveGoal(int minutes) {

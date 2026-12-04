@@ -1,0 +1,14 @@
+plugins {
+    id 'com.android.library'
+}
+
+// Apprendre: spaced-repetition cards (and, later, language lessons), opened from the home screen.
+android {
+    namespace 'ch.dumbphone.learn'
+    configureAndroid(it)
+}
+
+dependencies {
+    implementation project(':core')
+    implementation project(':ui')
+}

@@ -240,13 +240,7 @@ public class OndeActivity extends ThemedActivity {
     }
 
     private TextView actionButton(String label, View.OnClickListener action) {
-        TextView button = Ui.text(this, label, 15, Font.MEDIUM, Palette.ACCENT);
-        button.setGravity(android.view.Gravity.CENTER);
-        int pad = Ui.dp(this, 14);
-        button.setPadding(pad, pad, pad, pad);
-        button.setBackground(Ui.card(this));
-        button.setOnClickListener(action);
-        return button;
+        return Ui.actionButton(this, label, action);
     }
 
     private void askFeedAddress() {

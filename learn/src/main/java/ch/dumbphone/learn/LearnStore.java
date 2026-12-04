@@ -1,0 +1,130 @@
+package ch.dumbphone.learn;
+
+import android.os.Environment;
+import ch.dumbphone.core.Days;
+import ch.dumbphone.core.learn.Card;
+import ch.dumbphone.core.learn.CardState;
+import ch.dumbphone.core.learn.DeckStates;
+import ch.dumbphone.core.learn.DeckText;
+import ch.dumbphone.core.learn.LearnProgress;
+import ch.dumbphone.core.player.NaturalOrder;
+import ch.dumbphone.ui.Streams;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.TimeZone;
+
+/**
+ * Apprendre's files on the SD card. Decks are text files under Apprendre/Cartes, one card per line, which the
+ * reader may also write or copy there (.tsv, .csv, .txt). What the cards remember and the game's progress are
+ * under Apprendre/.suivi, so they survive a reinstall.
+ */
+final class LearnStore {
+    /** New cards shown a day in each deck, besides those due. */
+    static final int NEW_A_DAY = 10;
+    static final int[] GOALS = {10, 20, 30, 50};
+    private static final int USUAL_GOAL = 20;
+
+    private LearnStore() {}
+
+    private static File root() {
+        return new File(Environment.getExternalStorageDirectory(), "Apprendre");
+    }
+
+    static File decksFolder() {
+        return new File(root(), "Cartes");
+    }
+
+    private static File kept(String name) {
+        return new File(root(), ".suivi/" + name);
+    }
+
+    static List<File> decks() {
+        List<File> decks = new ArrayList<>();
+        File[] files = decksFolder().listFiles();
+        for (File f : files == null ? new File[0] : files) addIfDeck(decks, f);
+        Collections.sort(decks, (a, b) -> NaturalOrder.INSTANCE.compare(a.getName(), b.getName()));
+        return decks;
+    }
+
+    private static void addIfDeck(List<File> decks, File f) {
+        if (f.isFile() && f.getName().toLowerCase(Locale.ROOT).matches(".+[.](tsv|csv|txt)")) decks.add(f);
+    }
+
+    /** A deck's name as shown: its file name without the ending. */
+    static String name(File deck) {
+        return deck.getName().replaceAll("[.][A-Za-z]+$", "");
+    }
+
+    /**
+     * The file of a deck with this name, made empty when there is none yet; tabs, slashes and the like in the
+     * name become spaces.
+     */
+    static File newDeck(String name) {
+        File deck = new File(decksFolder(), name.replaceAll("[\\\\/:*?\"<>|\\s]+", " ").trim() + ".tsv");
+        if (!deck.exists()) saveCards(deck, new ArrayList<Card>());
+        return deck;
+    }
+
+    static List<Card> cards(File deck) {
+        return DeckText.parse(Streams.text(deck));
+    }
+
+    static void saveCards(File deck, List<Card> cards) {
+        write(deck, DeckText.format(cards));
+    }
+
+    static Map<String, CardState> states(File deck) {
+        return DeckStates.parse(Streams.text(kept(deck.getName())));
+    }
+
+    static void saveStates(File deck, Map<String, CardState> states) {
+        write(kept(deck.getName()), DeckStates.format(states));
+    }
+
+    /** The deck's file and what its cards remembered. */
+    static void delete(File deck) {
+        kept(deck.getName()).delete();
+        deck.delete();
+    }
+
+    /** The game's progress, with the days missed since last time covered by freezes when they can be. */
+    static LearnProgress progress() {
+        return LearnProgress.parse(Streams.text(kept("progres.tsv"))).settled(today());
+    }
+
+    static void saveProgress(LearnProgress progress) {
+        write(kept("progres.tsv"), progress.format());
+    }
+
+    /** Cards to know a day for the flame to burn. */
+    static int goal() {
+        String kept = Streams.text(LearnStore.kept("objectif")).trim();
+        return kept.matches("[0-9]{1,3}") ? Integer.parseInt(kept) : USUAL_GOAL;
+    }
+
+    static void saveGoal(int cards) {
+        write(kept("objectif"), String.valueOf(cards));
+    }
+
+    static long today() {
+        long now = System.currentTimeMillis();
+        return Days.localDay(now / 1000, TimeZone.getDefault().getOffset(now) / 1000);
+    }
+
+    /** A full or missing card loses this change; the screens go on with what they hold. */
+    private static void write(File file, String text) {
+        file.getParentFile().mkdirs();
+        try (OutputStream out = new FileOutputStream(file)) {
+            out.write(text.getBytes("UTF-8"));
+        } catch (IOException ignored) {
+            // nothing more can be done here
+        }
+    }
+}

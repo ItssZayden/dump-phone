@@ -86,12 +86,6 @@ final class MusicViews {
     }
 
     static TextView button(Activity activity, String label, View.OnClickListener action) {
-        TextView button = Ui.text(activity, label, 15, Font.MEDIUM, Palette.ACCENT);
-        button.setGravity(android.view.Gravity.CENTER);
-        int pad = Ui.dp(activity, 14);
-        button.setPadding(pad, pad, pad, pad);
-        button.setBackground(Ui.card(activity));
-        button.setOnClickListener(action);
-        return button;
+        return Ui.actionButton(activity, label, action);
     }
 }

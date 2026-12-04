@@ -9,8 +9,6 @@ import android.widget.TextView;
 import android.widget.Toast;
 import ch.dumbphone.core.launcher.HomeQuote;
 import ch.dumbphone.core.launcher.QuoteSize;
-import ch.dumbphone.core.notes.NoteFont;
-import ch.dumbphone.core.notes.NoteSize;
 import ch.dumbphone.core.theme.Accent;
 import ch.dumbphone.core.theme.Base;
 import ch.dumbphone.core.theme.ThemeChoice;
@@ -27,7 +25,7 @@ public class SettingsActivity extends ThemedActivity {
     private Store store;
     private ThemeChoice current;
     private LinearLayout page;
-    private Tabs sizes, noteSizes, noteFonts;
+    private Tabs sizes;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -53,21 +51,6 @@ public class SettingsActivity extends ThemedActivity {
         sizes = Tabs.of(this, this::saveQuoteSize, QuoteSize.PETITE.title, QuoteSize.MOYENNE.title, QuoteSize.GRANDE.title);
         sizes.select(store.quoteSize().ordinal());
         page.addView(sizes, Ui.matchWidth());
-        page.addView(Ui.gap(this, 28));
-        page.addView(Ui.caption(this, "Notes"));
-        page.addView(Ui.gap(this, 8));
-        noteSizes = Tabs.of(this, this::saveNoteStyle, NoteSize.PETITE.title, NoteSize.MOYENNE.title, NoteSize.GRANDE.title);
-        noteSizes.select(store.noteSize().ordinal());
-        page.addView(noteSizes, Ui.matchWidth());
-        page.addView(Ui.gap(this, 10));
-        noteFonts = Tabs.of(this, this::saveNoteStyle, NoteFont.INTER.title, NoteFont.MONO.title);
-        noteFonts.select(store.noteFont().ordinal());
-        page.addView(noteFonts, Ui.matchWidth());
-    }
-
-    private void saveNoteStyle() {
-        store.setNoteSize(NoteSize.values()[noteSizes.selected()]);
-        store.setNoteFont(NoteFont.values()[noteFonts.selected()]);
     }
 
     private void saveQuoteSize() {

@@ -5,10 +5,10 @@ listening device. Apple-like look with three themes (Sombre, Liseuse, Crème) an
 
 | App | Package | What it does |
 |---|---|---|
-| Accueil | `ch.dumbphone.launcher` | Home screen: the user's quote (`**bold**`, `_italic_`, `*accent colour*`; three sizes), the reading line (the streak with its flame, lit once something was read today; today's minutes against the daily goal; tap it to open Onde), five pinned apps, and a "now playing" card with previous / play-pause / next for whatever Onde plays. Swipe up: all apps (tabs Apps / Masquées, Réglages). Swipe right: Onde. Swipe left: Notes (search, pinned notes, `- [ ]` checkboxes, a 30-day trash, size and font in Réglages). Browsers and YouTube open only after a 10-second pause. On first start Onde and Markor are pinned; AntennaPod, Vinyl and KISS are hidden once (Onde and the home screen replace them), and so is KOReader, whose pin goes to Onde (`FirstRun.ondeForKoreader`); each can be shown again from Masquées. |
+| Accueil | `ch.dumbphone.launcher` | Home screen: the user's quote (`**bold**`, `_italic_`, `*accent colour*`; three sizes), the reading line (the streak with its flame, lit once something was read today; today's minutes against the daily goal; tap it to open Onde), five pinned apps, and a "now playing" card with previous / play-pause / next for whatever Onde plays. Swipe up: all apps (tabs Apps / Masquées, Réglages). Swipe right: Onde. Swipe left: Apprendre, the cards (decks of question and answer, reviewed by spaced repetition; a game around them: points and levels, a daily goal in cards, a streak with its flame, and streak freezes). Browsers and YouTube open only after a 10-second pause. On first start Onde and Markor are pinned; AntennaPod, Vinyl and KISS are hidden once (Onde and the home screen replace them), and so is KOReader, whose pin goes to Onde (`FirstRun.ondeForKoreader`); each can be shown again from Masquées. |
 | Onde | `ch.dumbphone.player` | Tab **Lecture**: SumiFlow, the reader (Livres: EPUB books and PDF documents, filed by state, author or collection; Manga: CBZ or folders of images), and the reading journal from SumiFlow's log and KOReader's statistics (books read under a minute and the KOReader guide left out), with a daily goal ring (tap it to choose 10–60 min). Tab **Écoute**: audiobooks (`Music/Livres audio/<Author - Title>/`, filed like the books; a folder of book folders is a collection), podcasts (subscribe by RSS link, refresh, download, listen; refreshed every night at 03:00 on Wi-Fi; episodes heard to the end are marked "Écouté" and, if chosen, deleted 7 days later) and music (songs A–Z, albums, artists, shuffle, repeat). The player shows the file's embedded cover, and books and podcasts play at 0.75× to 2× (Sonic). Swipe left to go home. |
 
-Back gestures mirror the way in: pull down from the top of Apps, swipe right from Notes, swipe left from Onde.
+Back gestures mirror the way in: pull down from the top of Apps, swipe right from Apprendre, swipe left from Onde.
 
 ## Modules
 
@@ -16,13 +16,15 @@ Back gestures mirror the way in: pull down from the top of Apps, swipe right fro
 - `ui` — shared look: `Palette` (from the shared theme), `ThemeStore`, `ThemedActivity` (theme, swipes, exit slides), `Tabs`, `Font` (Inter, SIL Open Font License), `Ui`, `ProgressLine`, `Async`, `Slides`.
 - `player/src/main/java/sonic/Sonic.java` — Bill Cox's Sonic library (Apache 2.0), copied as is: it changes speed without changing pitch. Left out of the quality tools.
 - `sumiflow` — Android library: SumiFlow, the reader shown in Onde. `ReaderActivity` holds what the book, manga and PDF screens share (page turning, reading time, closing the file). EPUB chapters are served from the archive to the system browser engine, which lays them out in screen-wide columns (one column per page); `assets/sumiflow/pager.js` counts and turns the pages. Manga pages are decoded at screen size in 16-bit colour. PDF pages are drawn by MuPDF 1.19.0 (`com.artifex.mupdf:fitz`, AGPL; the last version for Android 4.4), armeabi-v7a only. Noto Serif (SIL OFL 1.1) is bundled, taken from KOReader.
+- `learn` — Android library: Apprendre, the cards, shown by the launcher (`LearnActivity`, `DeckActivity`, `ReviewActivity`; files in `LearnStore`).
 - `journal` — Android library: the reading journal page shown in Onde, and `JournalData`, the journal's numbers, which the home screen reads too.
 - `launcher`, `player` — the two apps; thin screens over `core`. No AndroidX: its current versions need Android 5.
 
 ## Files on the SD card
 
 - `.dumbphone/theme.txt` — the theme, written by Accueil, read by both apps.
-- `Notes/*.txt` — notes, one file each; `Notes/.corbeille/<deletion time>__<name>.txt` — the trash.
+- `Apprendre/Cartes/*.tsv` (or `.csv`, `.txt`) — the decks of cards, one card per line: question, separator (tab, else semicolon, else comma; double quotes keep a separator inside a field), answer. The app writes them with tabs.
+- `Apprendre/.suivi/` — what each deck's cards remember (`<deck file name>`: question, interval, ease, due day), the game's progress (`progres.tsv`) and the daily goal (`objectif`).
 - `Books/*.epub`, `Books/*.pdf` — SumiFlow's books (a subfolder is a collection; KOReader's `*.sdr` folders are skipped); KOReader's `*.sdr/metadata.epub.lua` (`metadata.pdf.lua` for a PDF) gives the starting point of a book SumiFlow has not opened yet.
 - `Dictionnaires/<name>/` — one StarDict dictionary per folder (`.ifo`, `.idx`, optional `.syn`, `.dict.dz` or `.dict`).
 - `Manga/<series>/` — one folder per series, its chapters as CBZ files or folders of images; a lone CBZ is a one-chapter series.
@@ -94,6 +96,17 @@ At 1× and for music, Onde uses `MediaPlayer`. At any other speed a book or podc
 GNU Affero General Public License, version 3 (`LICENSE`), the licence of MuPDF, which draws the PDF pages.
 Bundled: Noto Serif and Inter (SIL OFL 1.1), Sonic (Apache 2.0).
 
+## Apprendre
+
+- **Review** — a deck's session holds the cards due (the longest overdue first), then up to ten new ones. The
+  question shows alone; a tap shows the answer and four buttons, each with the wait it gives: "À revoir" (the
+  card comes back at the end of the session), "Difficile", "Bien", "Facile". Waits follow SM-2
+  (`core/learn/Schedule`): a known card waits 1 day, 3 days, then its wait times its ease (2.5 at first).
+- **Game** (`core/learn/LearnProgress`, `Levels`) — a known card earns 10 points (5 when hard, none when
+  forgotten). Level n starts at 50·n·(n−1) points. The day's goal is 10, 20, 30 or 50 cards; a day whose goal
+  was reached counts for the streak and lights the flame. Every 500 points earn a streak freeze (two at most);
+  when the app opens after missed days, freezes cover them if there are enough to save the streak.
+
 ## Build and install
 
 Needs JDK 17 and the Android SDK (platform 36.1, build-tools 36.1.0).
@@ -130,6 +143,8 @@ After installing the launcher, choose "Accueil" in Settings → Home screen type
 - **Collection** — the folder a book sits in under `Books/` or `Music/Livres audio/`; "Sans collection" at the root.
 - **Manga mode** — Pages (right to left, one page at a time) or Défilement (one vertical strip); kept per series.
 - **Listened** — an episode or book played to its last 30 seconds; marked once, with the date.
+- **Deck** — a file of cards; **card state** — a card's wait in days, its ease and the day it is due.
+- **Streak freeze** — covers one missed day so the cards' streak goes on; it does not add a day to it.
 - **Reading goal** — minutes of reading a day; the ring fills with today's time.
 - **Flame** — the streak's sign: accent colour once today has reading, grey while the day is still to do.
 - **Episode state** — Télécharger (remote), Téléchargement… (pending `.part`), Écouter (downloaded).

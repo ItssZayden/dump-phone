@@ -17,6 +17,7 @@ import ch.dumbphone.core.launcher.HomeQuote;
 import ch.dumbphone.core.launcher.QuoteMarkup;
 import ch.dumbphone.core.launcher.Quotes;
 import ch.dumbphone.core.launcher.Swipe;
+import ch.dumbphone.learn.LearnActivity;
 import ch.dumbphone.ui.Actions;
 import ch.dumbphone.ui.Font;
 import ch.dumbphone.ui.FontSpan;
@@ -33,8 +34,8 @@ import java.util.Map;
 import java.util.TimeZone;
 
 /**
- * Home screen: the quote, the reading streak, five pinned apps. Swipe up for all apps, right for the journal,
- * left for notes; long press the quote to change it.
+ * Home screen: the quote, the reading streak, five pinned apps. Swipe up for all apps, right for Onde,
+ * left for Apprendre; long press the quote to change it.
  */
 public class HomeActivity extends ThemedActivity {
     /** Onde: reading journal and listening, to the right of home. */
@@ -59,7 +60,7 @@ public class HomeActivity extends ThemedActivity {
     private void bindSwipes() {
         swipes.put(Swipe.UP, () -> open(new Intent(this, DrawerActivity.class), Slides.UP, Slides.STAY));
         swipes.put(Swipe.RIGHT, this::openOnde);
-        swipes.put(Swipe.LEFT, () -> open(new Intent(this, NotesActivity.class), Slides.FROM_RIGHT, Slides.TO_LEFT));
+        swipes.put(Swipe.LEFT, () -> open(new Intent(this, LearnActivity.class), Slides.FROM_RIGHT, Slides.TO_LEFT));
     }
 
     @Override protected boolean onSwipe(Swipe swipe) {
