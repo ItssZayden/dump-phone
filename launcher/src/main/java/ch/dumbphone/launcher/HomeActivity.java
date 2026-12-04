@@ -33,7 +33,7 @@ import java.util.Map;
 import java.util.TimeZone;
 
 /**
- * Home screen: the quote, five pinned apps. Swipe up for all apps, right for the journal,
+ * Home screen: the quote, the reading streak, five pinned apps. Swipe up for all apps, right for the journal,
  * left for notes; long press the quote to change it.
  */
 public class HomeActivity extends ThemedActivity {
@@ -45,6 +45,7 @@ public class HomeActivity extends ThemedActivity {
     private TextView quote, author;
     private LinearLayout pinned;
     private NowPlayingCard nowPlaying;
+    private StreakLine streak;
     private List<Quotes.Quote> daily;
 
     @Override protected void onCreate(Bundle state) {
@@ -98,6 +99,9 @@ public class HomeActivity extends ThemedActivity {
         root.addView(quote, Ui.matchWidth());
         root.addView(author);
         root.addView(spacer());
+        streak = new StreakLine(this, this::openOnde);
+        root.addView(streak, Ui.matchWidth());
+        root.addView(Ui.gap(this, 10));
         root.addView(pinned, Ui.matchWidth());
         root.addView(Ui.gap(this, 18));
         nowPlaying = new NowPlayingCard(this);
@@ -130,6 +134,7 @@ public class HomeActivity extends ThemedActivity {
         super.onResume();
         showQuote();
         showPinned();
+        streak.refresh();
         nowPlaying.attach();
     }
 

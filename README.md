@@ -5,7 +5,7 @@ listening device. Apple-like look with three themes (Sombre, Liseuse, Crème) an
 
 | App | Package | What it does |
 |---|---|---|
-| Accueil | `ch.dumbphone.launcher` | Home screen: the user's quote (`**bold**`, `_italic_`, `*accent colour*`; three sizes), five pinned apps, and a "now playing" card with previous / play-pause / next for whatever Onde plays. Swipe up: all apps (tabs Apps / Masquées, Réglages). Swipe right: Onde. Swipe left: Notes (search, pinned notes, `- [ ]` checkboxes, a 30-day trash, size and font in Réglages). Browsers and YouTube open only after a 10-second pause. On first start Onde and Markor are pinned; AntennaPod, Vinyl and KISS are hidden once (Onde and the home screen replace them), and so is KOReader, whose pin goes to Onde (`FirstRun.ondeForKoreader`); each can be shown again from Masquées. |
+| Accueil | `ch.dumbphone.launcher` | Home screen: the user's quote (`**bold**`, `_italic_`, `*accent colour*`; three sizes), the reading line (the streak with its flame, lit once something was read today; today's minutes against the daily goal; tap it to open Onde), five pinned apps, and a "now playing" card with previous / play-pause / next for whatever Onde plays. Swipe up: all apps (tabs Apps / Masquées, Réglages). Swipe right: Onde. Swipe left: Notes (search, pinned notes, `- [ ]` checkboxes, a 30-day trash, size and font in Réglages). Browsers and YouTube open only after a 10-second pause. On first start Onde and Markor are pinned; AntennaPod, Vinyl and KISS are hidden once (Onde and the home screen replace them), and so is KOReader, whose pin goes to Onde (`FirstRun.ondeForKoreader`); each can be shown again from Masquées. |
 | Onde | `ch.dumbphone.player` | Tab **Lecture**: SumiFlow, the reader (Livres: EPUB books and PDF documents, filed by state, author or collection; Manga: CBZ or folders of images), and the reading journal from SumiFlow's log and KOReader's statistics (books read under a minute and the KOReader guide left out), with a daily goal ring (tap it to choose 10–60 min). Tab **Écoute**: audiobooks (`Music/Livres audio/<Author - Title>/`, filed like the books; a folder of book folders is a collection), podcasts (subscribe by RSS link, refresh, download, listen; refreshed every night at 03:00 on Wi-Fi; episodes heard to the end are marked "Écouté" and, if chosen, deleted 7 days later) and music (songs A–Z, albums, artists, shuffle, repeat). The player shows the file's embedded cover, and books and podcasts play at 0.75× to 2× (Sonic). Swipe left to go home. |
 
 Back gestures mirror the way in: pull down from the top of Apps, swipe right from Notes, swipe left from Onde.
@@ -16,7 +16,7 @@ Back gestures mirror the way in: pull down from the top of Apps, swipe right fro
 - `ui` — shared look: `Palette` (from the shared theme), `ThemeStore`, `ThemedActivity` (theme, swipes, exit slides), `Tabs`, `Font` (Inter, SIL Open Font License), `Ui`, `ProgressLine`, `Async`, `Slides`.
 - `player/src/main/java/sonic/Sonic.java` — Bill Cox's Sonic library (Apache 2.0), copied as is: it changes speed without changing pitch. Left out of the quality tools.
 - `sumiflow` — Android library: SumiFlow, the reader shown in Onde. `ReaderActivity` holds what the book, manga and PDF screens share (page turning, reading time, closing the file). EPUB chapters are served from the archive to the system browser engine, which lays them out in screen-wide columns (one column per page); `assets/sumiflow/pager.js` counts and turns the pages. Manga pages are decoded at screen size in 16-bit colour. PDF pages are drawn by MuPDF 1.19.0 (`com.artifex.mupdf:fitz`, AGPL; the last version for Android 4.4), armeabi-v7a only. Noto Serif (SIL OFL 1.1) is bundled, taken from KOReader.
-- `journal` — Android library: the reading journal page shown in Onde.
+- `journal` — Android library: the reading journal page shown in Onde, and `JournalData`, the journal's numbers, which the home screen reads too.
 - `launcher`, `player` — the two apps; thin screens over `core`. No AndroidX: its current versions need Android 5.
 
 ## Files on the SD card
@@ -27,6 +27,7 @@ Back gestures mirror the way in: pull down from the top of Apps, swipe right fro
 - `Dictionnaires/<name>/` — one StarDict dictionary per folder (`.ifo`, `.idx`, optional `.syn`, `.dict.dz` or `.dict`).
 - `Manga/<series>/` — one folder per series, its chapters as CBZ files or folders of images; a lone CBZ is a one-chapter series.
 - `.dumbphone/lecture.log` — SumiFlow's reading time: "book" and "read" lines, read by the journal.
+- `.dumbphone/objectif` — the daily reading goal in minutes, read by Onde's journal and by the home screen.
 - `Podcasts/.abonnements.txt` — subscriptions, one "url TAB title" per line; first filled from `Download/podcasts.opml`.
 - `Podcasts/<show>/.feed.xml` and the downloaded episodes (`*.part` while downloading).
 
@@ -130,4 +131,5 @@ After installing the launcher, choose "Accueil" in Settings → Home screen type
 - **Manga mode** — Pages (right to left, one page at a time) or Défilement (one vertical strip); kept per series.
 - **Listened** — an episode or book played to its last 30 seconds; marked once, with the date.
 - **Reading goal** — minutes of reading a day; the ring fills with today's time.
+- **Flame** — the streak's sign: accent colour once today has reading, grey while the day is still to do.
 - **Episode state** — Télécharger (remote), Téléchargement… (pending `.part`), Écouter (downloaded).

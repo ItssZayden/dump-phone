@@ -2,32 +2,23 @@ package ch.dumbphone.journal;
 
 import android.app.AlertDialog;
 import android.content.Context;
-import android.content.SharedPreferences;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import ch.dumbphone.core.Durations;
-import ch.dumbphone.core.journal.Book;
 import ch.dumbphone.core.journal.BookStat;
-import ch.dumbphone.core.journal.PageRead;
-import ch.dumbphone.core.reader.ReadingLog;
 import ch.dumbphone.core.journal.JournalSummary;
 import ch.dumbphone.core.journal.ReadingGoal;
-import ch.dumbphone.core.journal.ReadingJournal;
 import ch.dumbphone.core.journal.WeekBars;
 import ch.dumbphone.ui.Async;
-import ch.dumbphone.ui.Streams;
 import ch.dumbphone.ui.Font;
 import ch.dumbphone.ui.Palette;
 import ch.dumbphone.ui.ProgressLine;
 import ch.dumbphone.ui.RingView;
 import ch.dumbphone.ui.Ui;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Calendar;
 import java.util.Locale;
-import java.util.TimeZone;
 
 /** The reading journal from KOReader's statistics: today, the last week, and each book. Onde's "Lecture" tab. */
 public final class JournalPage {
@@ -43,23 +34,7 @@ public final class JournalPage {
 
     /** Reads the statistics off the main thread, then fills the page. */
     public void show() {
-        Async.load(this::summarize, this::render);
-    }
-
-    /** KOReader's statistics and SumiFlow's reading log together; null before any reading. */
-    private JournalSummary summarize() {
-        KoreaderStats koreader = KoreaderStats.loadOrEmpty(context);
-        ReadingLog.Parsed sumiflow = ReadingLog.parse(Streams.text(SumiflowLog.file()));
-        List<Book> books = new ArrayList<>(koreader.books);
-        books.addAll(sumiflow.books);
-        List<PageRead> reads = new ArrayList<>(koreader.reads);
-        reads.addAll(sumiflow.reads);
-        return reads.isEmpty() ? null : summarize(books, reads);
-    }
-
-    private static JournalSummary summarize(List<Book> books, List<PageRead> reads) {
-        long now = System.currentTimeMillis();
-        return ReadingJournal.summarize(books, reads, now / 1000, TimeZone.getDefault().getOffset(now) / 1000);
+        Async.load(() -> JournalData.summary(context), this::render);
     }
 
     private void render(JournalSummary s) {
@@ -125,12 +100,8 @@ public final class JournalPage {
         return goal;
     }
 
-    private SharedPreferences prefs() {
-        return context.getSharedPreferences("journal", Context.MODE_PRIVATE);
-    }
-
     private int goalMinutes() {
-        return ReadingGoal.decode(prefs().getString("goal", null));
+        return JournalData.goalMinutes(context);
     }
 
     private void chooseGoal() {
@@ -143,7 +114,7 @@ public final class JournalPage {
     }
 
     private void saveGoal(int minutes) {
-        prefs().edit().putString("goal", String.valueOf(minutes)).apply();
+        JournalData.saveGoal(minutes);
         show();
     }
 

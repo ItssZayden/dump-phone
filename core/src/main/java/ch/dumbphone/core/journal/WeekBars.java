@@ -24,7 +24,12 @@ public final class WeekBars {
 
     /** Null when there is no streak to show. */
     public static String streakText(int days) {
-        if (days == 0) return null;
-        return days == 1 ? "1 jour de lecture" : days + " jours d'affilée";
+        return counted(days, null, "1 jour de lecture", " jours d'affilée");
+    }
+
+    /** A streak in words: {@code none} for no day, {@code one} for a single day, else the count and {@code many}. */
+    static String counted(int days, String none, String one, String many) {
+        if (days == 0) return none;
+        return days == 1 ? one : days + many;
     }
 }
