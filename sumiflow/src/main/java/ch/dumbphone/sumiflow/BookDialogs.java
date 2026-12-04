@@ -5,10 +5,8 @@ import android.content.Context;
 import android.text.Html;
 import android.text.InputType;
 import android.widget.EditText;
-import ch.dumbphone.core.reader.TocEntry;
 import ch.dumbphone.ui.Palette;
 import ch.dumbphone.ui.Ui;
-import java.util.List;
 
 /**
  * The lists the reader's menu opens: table of contents, bookmarks, highlights and notes, search box and results;
@@ -36,17 +34,11 @@ final class BookDialogs {
                 .show();
     }
 
-    /** Entries under a heading are indented. */
-    static String[] contents(List<TocEntry> toc) {
-        String[] lines = new String[toc.size()];
-        for (int i = 0; i < lines.length; i++) lines[i] = indent(toc.get(i).depth) + toc.get(i).title;
-        return lines;
-    }
-
-    private static String indent(int depth) {
-        StringBuilder spaces = new StringBuilder();
-        for (int i = 0; i < depth; i++) spaces.append("    ");
-        return spaces.toString();
+    /** A menu: each label runs its action. */
+    static void menu(Context context, String[] labels, Runnable... actions) {
+        new AlertDialog.Builder(context, Palette.dialogTheme())
+                .setItems(labels, (d, which) -> actions[which].run())
+                .show();
     }
 
     /** "Go there" or "delete" for one bookmark. */
@@ -89,40 +81,41 @@ final class BookDialogs {
 
     /** A note of several lines, starting from the one already written. */
     static void askNote(Context context, String note, Query query) {
-        AlertDialog.Builder dialog = new AlertDialog.Builder(context, Palette.dialogTheme());
-        final EditText field = Ui.dialogField(dialog);
-        field.setText(note);
-        field.setHint("Note");
-        field.setMinLines(3);
-        dialog.setTitle("Note")
-                .setView(field)
-                .setPositiveButton("Enregistrer", (d, w) -> query.typed(field.getText().toString().trim()))
-                .setNegativeButton("Annuler", null)
-                .show();
+        ask(context, "Note", "Enregistrer", field -> {
+            field.setText(note);
+            field.setHint("Note");
+            field.setMinLines(3);
+        }, query);
     }
 
     static void askWords(Context context, Query query) {
-        AlertDialog.Builder dialog = new AlertDialog.Builder(context, Palette.dialogTheme());
-        final EditText field = Ui.dialogField(dialog);
-        field.setSingleLine(true);
-        field.setHint("Mot ou expression");
-        dialog.setTitle("Chercher dans le livre")
-                .setView(field)
-                .setPositiveButton("Chercher", (d, w) -> query.typed(field.getText().toString().trim()))
-                .setNegativeButton("Annuler", null)
-                .show();
+        ask(context, "Chercher dans le livre", "Chercher", field -> {
+            field.setSingleLine(true);
+            field.setHint("Mot ou expression");
+        }, query);
     }
 
     /** A page number, for a PDF of {@code pages} pages. */
     static void askPage(Context context, int pages, Query query) {
+        ask(context, "Aller à la page", "Aller", field -> {
+            field.setSingleLine(true);
+            field.setInputType(InputType.TYPE_CLASS_NUMBER);
+            field.setHint("1 à " + pages);
+        }, query);
+    }
+
+    private interface FieldSetup {
+        void apply(EditText field);
+    }
+
+    /** A dialog with one text field; what is typed, trimmed, goes to {@code query}. */
+    private static void ask(Context context, String title, String button, FieldSetup setup, Query query) {
         AlertDialog.Builder dialog = new AlertDialog.Builder(context, Palette.dialogTheme());
         final EditText field = Ui.dialogField(dialog);
-        field.setSingleLine(true);
-        field.setInputType(InputType.TYPE_CLASS_NUMBER);
-        field.setHint("1 à " + pages);
-        dialog.setTitle("Aller à la page")
+        setup.apply(field);
+        dialog.setTitle(title)
                 .setView(field)
-                .setPositiveButton("Aller", (d, w) -> query.typed(field.getText().toString()))
+                .setPositiveButton(button, (d, w) -> query.typed(field.getText().toString().trim()))
                 .setNegativeButton("Annuler", null)
                 .show();
     }

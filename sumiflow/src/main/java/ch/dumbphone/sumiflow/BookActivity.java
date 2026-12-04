@@ -7,7 +7,6 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.view.GestureDetector;
 import android.view.Gravity;
-import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
@@ -28,6 +27,7 @@ import ch.dumbphone.core.reader.Bookmarks;
 import ch.dumbphone.core.reader.Highlight;
 import ch.dumbphone.core.reader.Highlights;
 import ch.dumbphone.core.reader.KoreaderSidecar;
+import ch.dumbphone.core.reader.LayoutAnchor;
 import ch.dumbphone.core.reader.Pages;
 import ch.dumbphone.core.reader.ReaderCss;
 import ch.dumbphone.core.reader.ReaderSettings;
@@ -40,7 +40,6 @@ import ch.dumbphone.ui.Async;
 import ch.dumbphone.ui.Font;
 import ch.dumbphone.ui.Palette;
 import ch.dumbphone.ui.ProgressLine;
-import ch.dumbphone.ui.ThemedActivity;
 import ch.dumbphone.ui.Ui;
 import java.io.File;
 import java.io.IOException;
@@ -52,16 +51,14 @@ import org.json.JSONObject;
  * Reads one EPUB, full screen, page by page. The browser engine lays each chapter out in screen-wide
  * columns; taps on the sides, swipes and the volume keys turn the pages; a tap in the middle opens the menu.
  */
-public class BookActivity extends ThemedActivity implements ReaderMenu.Listener {
+public class BookActivity extends ReaderActivity implements ReaderMenu.Listener {
     static final String EXTRA_FILE = "file";
     private static final int MAX_FOUND = 100;
 
-    private final TurnControls controls = new TurnControls(this::previous, this::next, this::toggleMenu, Swipe.LEFT,
-            () -> this.book != null);
-    private ReaderStore store;
+    private final LayoutAnchor kept = new LayoutAnchor();
+
     private ReaderSettings settings;
     private File file;
-    private String key;
     private EpubBook book;
     private WebView web;
     private TextView done;
@@ -79,7 +76,6 @@ public class BookActivity extends ThemedActivity implements ReaderMenu.Listener 
     private int seekingNth;
     /** Which of the chapter's highlights to land on once it has been laid out, counting from 0; or -1. */
     private int focus = -1;
-    private final ReadingClock clock = new ReadingClock();
 
     public static void open(Context context, File epub) {
         context.startActivity(new Intent(context, BookActivity.class).putExtra(EXTRA_FILE, epub.getPath()));
@@ -263,6 +259,7 @@ public class BookActivity extends ThemedActivity implements ReaderMenu.Listener 
     private void show(int index) {
         logReading();
         page = index;
+        kept.laidOut(index);
         web.evaluateJavascript("sumiGo(" + index + ")", null);
         BookPosition at = here();
         double overall = BookPosition.overall(book.sizes, at);
@@ -272,7 +269,7 @@ public class BookActivity extends ThemedActivity implements ReaderMenu.Listener 
         left.setText("Chapitre : " + (pages - page - 1) + " p.");
     }
 
-    private void next() {
+    @Override protected void next() {
         if (page + 1 < pages) show(page + 1); else nextChapter();
     }
 
@@ -280,7 +277,7 @@ public class BookActivity extends ThemedActivity implements ReaderMenu.Listener 
         if (chapter + 1 < book.pack.spine.size()) load(chapter + 1, 0);
     }
 
-    private void previous() {
+    @Override protected void previous() {
         if (page > 0) show(page - 1); else previousChapter();
     }
 
@@ -288,29 +285,38 @@ public class BookActivity extends ThemedActivity implements ReaderMenu.Listener 
         if (chapter > 0) load(chapter - 1, 1.0);
     }
 
-    /** Time on the page that just ends goes to the reading log, for Onde's journal. */
-    private void logReading() {
-        clock.stop(key, store.progress(key));
+    @Override protected void menu() {
+        toggleMenu();
     }
 
-    @Override protected void onShow() {
-        clock.restart();
+    @Override protected Swipe forwardSwipe() {
+        return Swipe.LEFT;
     }
 
-    @Override protected void onPause() {
-        logReading();
-        super.onPause();
+    @Override protected boolean canTurn() {
+        return book != null;
     }
 
     private void toggleMenu() {
         menu.setVisibility(menu.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE);
     }
 
-    /** New settings: the chapter is laid out again, and the reader stays at the same place in it. */
+    /**
+     * New settings: the chapter is laid out again and opens at the first character that was on the page, so
+     * the reader stays at the same words (the share of the chapter is only a fallback: pictures and titles
+     * do not grow with the text). Changes made in a row, without turning a page, keep that same character.
+     */
     @Override public void apply(ReaderSettings chosen) {
         settings = chosen;
         store.save(chosen);
-        load(chapter, Pages.fraction(page, pages));
+        String again = kept.reusable(chapter, page);
+        if (again != null) reopenAt(again);
+        else web.evaluateJavascript("sumiFirstChar()", first -> reopenAt(Pages.charAnchor(first)));
+    }
+
+    private void reopenAt(String anchor) {
+        kept.opening(chapter, anchor);
+        load(chapter, Pages.fraction(page, pages), anchor);
     }
 
     @Override public void close() {
@@ -320,7 +326,7 @@ public class BookActivity extends ThemedActivity implements ReaderMenu.Listener 
     @Override public void showContents() {
         menu.setVisibility(View.GONE);
         if (book.toc.isEmpty()) toast("Ce livre n'a pas de sommaire");
-        else BookDialogs.choose(this, "Sommaire", BookDialogs.contents(book.toc),
+        else BookDialogs.choose(this, "Sommaire", TableOfContents.lines(book.toc),
                 TableOfContents.current(book.toc, book.pack.spine, chapter), i -> goTo(book.toc.get(i)));
     }
 
@@ -487,14 +493,6 @@ public class BookActivity extends ThemedActivity implements ReaderMenu.Listener 
 
     private void toast(String text) {
         Toast.makeText(this, text, Toast.LENGTH_SHORT).show();
-    }
-
-    @Override protected boolean onSwipe(Swipe swipe) {
-        return controls.swipe(swipe);
-    }
-
-    @Override public boolean onKeyDown(int code, KeyEvent event) {
-        return controls.key(code) || super.onKeyDown(code, event);
     }
 
     @Override public void onBackPressed() {

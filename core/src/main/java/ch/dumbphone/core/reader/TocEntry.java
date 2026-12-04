@@ -1,7 +1,7 @@
 package ch.dumbphone.core.reader;
 
 /** A line of a book's table of contents: where it leads, and how deep it sits. */
-public final class TocEntry {
+public final class TocEntry implements Heading {
     public final String title;
     /** Archive path of the chapter file. */
     public final String path;
@@ -15,5 +15,13 @@ public final class TocEntry {
         this.path = path;
         this.anchor = anchor;
         this.depth = depth;
+    }
+
+    @Override public String title() {
+        return title;
+    }
+
+    @Override public int depth() {
+        return depth;
     }
 }

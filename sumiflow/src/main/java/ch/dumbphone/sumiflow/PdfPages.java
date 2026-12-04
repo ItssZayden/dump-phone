@@ -4,13 +4,17 @@ import android.graphics.Bitmap;
 import android.graphics.Color;
 import ch.dumbphone.core.reader.PageCrop;
 import ch.dumbphone.core.reader.PageFit;
+import ch.dumbphone.core.reader.PdfOutline;
 import com.artifex.mupdf.fitz.Document;
 import com.artifex.mupdf.fitz.Matrix;
+import com.artifex.mupdf.fitz.Outline;
 import com.artifex.mupdf.fitz.Page;
 import com.artifex.mupdf.fitz.Rect;
 import com.artifex.mupdf.fitz.android.AndroidDrawDevice;
 import java.io.Closeable;
 import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * A PDF opened with MuPDF. On first opening, a few pages are drawn small to find where the ink is; then every page
@@ -24,11 +28,32 @@ final class PdfPages implements Closeable {
     final int count;
     /** The part of a page kept, as shares of its width and height. */
     final float[] crop;
+    /** The PDF's own table of contents; empty when it has none. */
+    final List<PdfOutline.Entry> outline;
 
     private PdfPages(Document document, float[] knownCrop) {
         this.document = document;
         this.count = document.countPages();
         this.crop = knownCrop != null ? knownCrop : crop(document, count);
+        this.outline = outline(document);
+    }
+
+    private static List<PdfOutline.Entry> outline(Document document) {
+        List<PdfOutline.Entry> entries = new ArrayList<>();
+        try {
+            flatten(document, document.loadOutline(), 0, entries);
+        } catch (RuntimeException unreadable) {
+            // the entries read so far are kept
+        }
+        return entries;
+    }
+
+    private static void flatten(Document document, Outline[] nodes, int depth, List<PdfOutline.Entry> entries) {
+        if (nodes == null) return;
+        for (Outline node : nodes) {
+            entries.add(new PdfOutline.Entry(node.title, depth, document.pageNumberFromLocation(document.resolveLink(node))));
+            flatten(document, node.down, depth + 1, entries);
+        }
     }
 
     /** Null when the file cannot be read; the crop is looked for unless it is known from an earlier opening. */

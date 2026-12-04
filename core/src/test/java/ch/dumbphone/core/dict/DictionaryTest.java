@@ -7,6 +7,7 @@ import static org.junit.Assert.assertTrue;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.util.Arrays;
 import java.util.List;
 import org.junit.Rule;
@@ -143,25 +144,61 @@ public class DictionaryTest {
         assertEquals("canidé", only(StarDict.open(folder, cache).lookup("chien")));
     }
 
+    @Test public void aKeptWordIndexIsReadNotRebuilt() throws IOException {
+        File folder = new StarDictFixture().word("chat", "félin").word("chien", "animal").writeTo(tmp.newFolder());
+        File cache = cache();
+        StarDict.open(folder, cache).lookup("chien");
+        File kept = cache.listFiles()[0];
+        assertTrue(kept.setLastModified(1_000_000_000_000L));
+        assertEquals("félin", only(StarDict.open(folder, cache).lookup("chat")));
+        assertEquals(1_000_000_000_000L, kept.lastModified());
+    }
+
+    @Test public void aKeptWordIndexOfAnotherKindOrLengthIsRebuilt() throws IOException {
+        File folder = new StarDictFixture().word("chien", "animal").writeTo(tmp.newFolder());
+        File cache = cache();
+        StarDict.open(folder, cache).lookup("chien");
+        File kept = cache.listFiles()[0];
+        byte[] good = Files.readAllBytes(kept.toPath());
+        byte[] otherKind = good.clone();
+        otherKind[0] ^= 1;
+        byte[] otherLength = good.clone();
+        otherLength[7] ^= 1;
+        for (byte[] wrong : new byte[][] {otherKind, otherLength}) {
+            StarDictFixture.write(kept, wrong);
+            assertEquals("animal", only(StarDict.open(folder, cache).lookup("chien")));
+            assertArrayEquals(good, Files.readAllBytes(kept.toPath()));
+        }
+    }
+
     @Test public void aFolderWithoutDictionaryIsNone() throws IOException {
         assertNull(StarDict.open(tmp.newFolder(), cache()));
     }
 
     // --- several dictionaries
 
-    @Test public void monolingualDictionariesComeFirst() throws IOException {
+    @Test public void monolingualDictionariesComeFirstThenByNameWhateverTheCase() throws IOException {
         File root = tmp.newFolder("Dictionnaires");
-        new StarDictFixture().named("Wiktionnaire", "fr-en").word("chien", "dog").writeTo(new File(root, "a"));
-        new StarDictFixture().named("reader.dict", "fr-fr").word("chien", "canidé").writeTo(new File(root, "c"));
-        new StarDictFixture().named("Académie", "fr-fr").word("chien", "animal").writeTo(new File(root, "b"));
+        new StarDictFixture().named("Alpha", "fr-en").word("chien", "dog").writeTo(new File(root, "a"));
+        new StarDictFixture().named("Zed", "fr-fr").word("chien", "canidé").writeTo(new File(root, "c"));
+        new StarDictFixture().named("beta", "FR-fr").word("chien", "animal").writeTo(new File(root, "b"));
+        new StarDictFixture().named("Gamma", "en-fr").word("chien", "hound").writeTo(new File(root, "d"));
         new File(root, "vide").mkdirs();
         List<StarDict> all = Dictionaries.open(root, cache());
-        assertEquals(3, all.size());
+        assertEquals(4, all.size());
         List<Definition> found = Dictionaries.lookup(all, "chien");
+        assertEquals(Arrays.asList("beta", "Zed", "Alpha", "Gamma"),
+                Arrays.asList(found.get(0).dictionary, found.get(1).dictionary, found.get(2).dictionary, found.get(3).dictionary));
         assertEquals("animal", found.get(0).html);
-        assertEquals("canidé", found.get(1).html);
-        assertEquals("dog", found.get(2).html);
-        assertEquals("Wiktionnaire", found.get(2).dictionary);
+    }
+
+    @Test public void aDictionaryIsMonolingualWhenBothItsLanguagesAreTheSame() {
+        assertTrue(Dictionaries.monolingual("fr-fr"));
+        assertTrue(Dictionaries.monolingual("FR-fr"));
+        assertEquals(false, Dictionaries.monolingual("fr-en"));
+        assertEquals(false, Dictionaries.monolingual("fr"));
+        assertEquals(false, Dictionaries.monolingual("fr-fr-fr"));
+        assertEquals(false, Dictionaries.monolingual(""));
     }
 
     @Test public void aMissingFolderOrABrokenDictionaryGivesWhatTheOthersKnow() throws IOException {

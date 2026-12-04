@@ -14,11 +14,42 @@
         return Math.floor((element.getBoundingClientRect().left + window.pageXOffset) / width());
     }
 
+    // The address may name an element of the chapter, or "sumi-char-N": the Nth character of its text,
+    // which the app uses to stay at the same words when the font or the margins change.
     function anchorPage() {
         var id = decodeURIComponent(window.location.hash.substring(1));
+        var rank = /^sumi-char-([0-9]+)$/.exec(id);
+        if (rank) return charPage(flatText(), parseInt(rank[1], 10));
         var target = id ? document.getElementById(id) : null;
         return target ? pageOf(target) : -1;
     }
+
+    // The page a character of the flat text is on, or -1 past the end. A space the layout swallowed has no
+    // place on screen: the next character that has one answers for it.
+    function charPage(flat, index) {
+        for (var i = index; i < flat.places.length; i++) {
+            var range = document.createRange();
+            range.setStart(flat.places[i].node, flat.places[i].offset);
+            range.setEnd(flat.places[i].node, flat.places[i].offset + 1);
+            var rect = range.getClientRects()[0];
+            if (rect && rect.width > 0) return Math.floor((rect.left + window.pageXOffset) / width());
+        }
+        return -1;
+    }
+
+    // The rank in the flat text of the first character on the page shown, or -1 when nothing follows.
+    // Pages follow the text's order, so it is found by halving.
+    window.sumiFirstChar = function () {
+        var flat = flatText();
+        var shown = Math.round(window.pageXOffset / width());
+        var low = 0, high = flat.places.length;
+        while (low < high) {
+            var middle = (low + high) >> 1;
+            var page = charPage(flat, middle);
+            if (page >= 0 && page < shown) low = middle + 1; else high = middle;
+        }
+        return low < flat.places.length ? low : -1;
+    };
 
     function layout() {
         var body = document.body;

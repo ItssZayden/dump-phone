@@ -4,6 +4,7 @@ import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 
 import java.util.Arrays;
+import java.util.List;
 import org.junit.Test;
 
 public class PdfTest {
@@ -117,5 +118,28 @@ public class PdfTest {
         assertEquals(null, PageCrop.decode(null));
         assertEquals(null, PageCrop.decode("0.1,0.2"));
         assertEquals(null, PageCrop.decode("a,b,c,d"));
+    }
+
+    private static final List<PdfOutline.Entry> OUTLINE = Arrays.asList(
+            new PdfOutline.Entry("Préface", 0, 2),
+            new PdfOutline.Entry("Démarrage rapide", 0, 12),
+            new PdfOutline.Entry("Installation", 1, 16),
+            new PdfOutline.Entry("Les bases", 0, 30));
+
+    @Test public void theCurrentEntryIsTheLastOneStartedAlready() {
+        assertEquals(-1, PdfOutline.current(OUTLINE, 0));
+        assertEquals(0, PdfOutline.current(OUTLINE, 2));
+        assertEquals(1, PdfOutline.current(OUTLINE, 15));
+        assertEquals(2, PdfOutline.current(OUTLINE, 16));
+        assertEquals(3, PdfOutline.current(OUTLINE, 500));
+    }
+
+    @Test public void entriesUnderAHeadingAreIndented() {
+        assertArrayEquals(new String[] {"Préface", "Démarrage rapide", "    Installation", "Les bases"},
+                TableOfContents.lines(OUTLINE));
+    }
+
+    @Test public void anEntryWithoutTitleShowsAnEmptyLine() {
+        assertEquals("", new PdfOutline.Entry(null, 0, 3).title);
     }
 }

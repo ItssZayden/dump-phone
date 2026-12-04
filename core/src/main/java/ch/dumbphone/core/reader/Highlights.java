@@ -1,5 +1,6 @@
 package ch.dumbphone.core.reader;
 
+import ch.dumbphone.core.Lists;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -44,9 +45,7 @@ public final class Highlights {
 
     /** A new list without the highlight at {@code index}. */
     public static List<Highlight> remove(List<Highlight> list, int index) {
-        List<Highlight> next = new ArrayList<>(list);
-        next.remove(index);
-        return next;
+        return Lists.without(list, index);
     }
 
     /** The highlights of one chapter, in reading order. */

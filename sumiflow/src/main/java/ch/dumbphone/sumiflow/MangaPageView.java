@@ -9,7 +9,7 @@ import android.view.GestureDetector;
 import android.view.MotionEvent;
 import android.view.View;
 
-/** One manga page fitted to the screen. A double tap zooms in where it lands; a drag then moves around. */
+/** One page fitted to the screen. A double tap zooms in where it lands; a drag then moves around. */
 final class MangaPageView extends View {
     private static final float ZOOM = 2.5f;
 
@@ -21,6 +21,7 @@ final class MangaPageView extends View {
     private final Matrix matrix = new Matrix();
     private final GestureDetector gestures;
     private Bitmap bitmap;
+    private Runnable onZoomIn = () -> { };
     private float zoom = 1;
     private float panX;
     private float panY;
@@ -54,6 +55,17 @@ final class MangaPageView extends View {
         return getParent() != null && !isZoomed();
     }
 
+    /** Run each time the reader zooms in: the place to ask for a sharper picture of the page. */
+    void setOnZoomIn(Runnable action) {
+        onZoomIn = action;
+    }
+
+    /** The same page drawn larger: it takes the place of the one shown, the zoom stays as it is. */
+    void sharpen(Bitmap larger) {
+        bitmap = larger;
+        invalidate();
+    }
+
     /** A new page starts unzoomed. */
     void show(Bitmap page) {
         bitmap = page;
@@ -62,7 +74,12 @@ final class MangaPageView extends View {
 
     /** Zooms so that the point tapped stays under the finger. */
     private void toggleZoom(float x, float y) {
-        if (isZoomed()) zoomTo(1, 0, 0); else zoomTo(ZOOM, (getWidth() / 2f - x) * (ZOOM - 1), (getHeight() / 2f - y) * (ZOOM - 1));
+        if (isZoomed()) zoomTo(1, 0, 0); else zoomIn(x, y);
+    }
+
+    private void zoomIn(float x, float y) {
+        zoomTo(ZOOM, (getWidth() / 2f - x) * (ZOOM - 1), (getHeight() / 2f - y) * (ZOOM - 1));
+        onZoomIn.run();
     }
 
     private void zoomTo(float level, float x, float y) {

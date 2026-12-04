@@ -15,7 +15,7 @@ Back gestures mirror the way in: pull down from the top of Apps, swipe right fro
 - `core` — plain Java, no Android. All decisions live here and are unit-tested (JUnit 4, JaCoCo, mutation tests).
 - `ui` — shared look: `Palette` (from the shared theme), `ThemeStore`, `ThemedActivity` (theme, swipes, exit slides), `Tabs`, `Font` (Inter, SIL Open Font License), `Ui`, `ProgressLine`, `Async`, `Slides`.
 - `player/src/main/java/sonic/Sonic.java` — Bill Cox's Sonic library (Apache 2.0), copied as is: it changes speed without changing pitch. Left out of the quality tools.
-- `sumiflow` — Android library: SumiFlow, the reader shown in Onde. EPUB chapters are served from the archive to the system browser engine, which lays them out in screen-wide columns (one column per page); `assets/sumiflow/pager.js` counts and turns the pages. Manga pages are decoded at screen size in 16-bit colour. PDF pages are drawn by MuPDF 1.19.0 (`com.artifex.mupdf:fitz`, AGPL; the last version for Android 4.4), armeabi-v7a only. Noto Serif (SIL OFL 1.1) is bundled, taken from KOReader.
+- `sumiflow` — Android library: SumiFlow, the reader shown in Onde. `ReaderActivity` holds what the book, manga and PDF screens share (page turning, reading time, closing the file). EPUB chapters are served from the archive to the system browser engine, which lays them out in screen-wide columns (one column per page); `assets/sumiflow/pager.js` counts and turns the pages. Manga pages are decoded at screen size in 16-bit colour. PDF pages are drawn by MuPDF 1.19.0 (`com.artifex.mupdf:fitz`, AGPL; the last version for Android 4.4), armeabi-v7a only. Noto Serif (SIL OFL 1.1) is bundled, taken from KOReader.
 - `journal` — Android library: the reading journal page shown in Onde.
 - `launcher`, `player` — the two apps; thin screens over `core`. No AndroidX: its current versions need Android 5.
 
@@ -58,6 +58,10 @@ At 1× and for music, Onde uses `MediaPlayer`. At any other speed a book or podc
   two letters before a break and three after it (`core/reader/Hyphenator`, `HtmlHyphenation`).
 - **Table of contents** — the EPUB 2 NCX file first; if it gives nothing, the EPUB 3 navigation page
   (`core/reader/TableOfContents`).
+- **Text size, line spacing, margins, font** — the chapter is laid out again and opens at the first character
+  that was on the page (`sumiFirstChar` in `pager.js`, address `#sumi-char-N`), not at a share of the chapter:
+  pictures and titles do not grow with the text. Changes made in a row keep that same character until a page
+  is turned (`core/reader/LayoutAnchor`), so going up three sizes and back gives the same page.
 - **Bookmarks** — kept in SumiFlow's preferences under `marks:<file>` (`core/reader/Bookmarks`).
 - **Search** — ignores accents and capitals (`BookSearch.fold` keeps one character for one, so places match
   the original text); up to 100 places, every chapter in order. Opening a place loads its chapter and gives
@@ -76,12 +80,18 @@ At 1× and for music, Onde uses `MediaPlayer`. At any other speed a book or podc
   to their entry. "Surligner…" keeps the word as the start of a highlight. HTML lists become numbered lines
   (Android 4.4 shows none). Every 32nd record of `.idx` and `.syn` is indexed once, in the background when a
   book opens, and kept in the app's cache (`core/dict`); a lookup then takes about 0.1 s on the phone.
-- **PDF** — one page at a time, left to right (tap the sides, swipe, volume keys; double tap to zoom); the menu
-  offers "Aller à la page…". The white margins are left off: on first opening, seven pages spread over the
+- **PDF** — one page at a time, left to right (tap the sides, swipe, volume keys); the menu offers "Sommaire"
+  (the PDF's own outline, the current entry ticked) and "Aller à la page…". A double tap zooms; the page is
+  then drawn again twice as large, so the text stays sharp. "Ouverture…" shows while the file opens. The white margins are left off: on first opening, seven pages spread over the
   document are drawn 135 px wide and the union of their ink is kept for every page (`core/reader/PageCrop`),
   so the text keeps its size and a page with a lone title is not blown up. The crop is kept under
   `crop:<path>|<date>` (about 2 s to find on a scan). The page shown, the one before and the next, drawn
   ahead, stay in memory: a text page takes about 0.1 s, a scanned one 0.3 to 1 s.
+
+## Licence
+
+GNU Affero General Public License, version 3 (`LICENSE`), the licence of MuPDF, which draws the PDF pages.
+Bundled: Noto Serif and Inter (SIL OFL 1.1), Sonic (Apache 2.0).
 
 ## Build and install
 

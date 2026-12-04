@@ -1,5 +1,6 @@
 package ch.dumbphone.core.reader;
 
+import ch.dumbphone.core.Lists;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -23,9 +24,7 @@ public final class Bookmarks {
 
     /** A new list without the bookmark at {@code index}. */
     public static List<Bookmark> remove(List<Bookmark> marks, int index) {
-        List<Bookmark> next = new ArrayList<>(marks);
-        next.remove(index);
-        return next;
+        return Lists.without(marks, index);
     }
 
     public static String encode(List<Bookmark> marks) {
