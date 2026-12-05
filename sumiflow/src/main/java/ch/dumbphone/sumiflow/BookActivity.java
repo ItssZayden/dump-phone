@@ -1,12 +1,15 @@
 package ch.dumbphone.sumiflow;
 
 import android.annotation.SuppressLint;
+import android.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.pm.ActivityInfo;
 import android.net.Uri;
 import android.os.BatteryManager;
 import android.os.Bundle;
+import android.os.Handler;
 import android.view.GestureDetector;
 import android.view.Gravity;
 import android.view.MotionEvent;
@@ -26,6 +29,7 @@ import ch.dumbphone.core.reader.BookLink;
 import ch.dumbphone.core.reader.BookPages;
 import ch.dumbphone.core.reader.BookPosition;
 import ch.dumbphone.core.reader.BookSearch;
+import ch.dumbphone.core.reader.Comfort;
 import ch.dumbphone.core.reader.Bookmark;
 import ch.dumbphone.core.reader.Bookmarks;
 import ch.dumbphone.core.reader.Footnote;
@@ -39,6 +43,7 @@ import ch.dumbphone.core.reader.Pages;
 import ch.dumbphone.core.reader.ReaderCss;
 import ch.dumbphone.core.reader.ReaderSettings;
 import ch.dumbphone.core.reader.ReadingLog;
+import ch.dumbphone.core.reader.Resume;
 import ch.dumbphone.core.reader.TableOfContents;
 import ch.dumbphone.core.reader.TapZone;
 import ch.dumbphone.core.reader.ReadingSpeed;
@@ -102,6 +107,18 @@ public class BookActivity extends ReaderActivity implements ReaderMenu.Listener 
     private int focus = -1;
     /** The places a jump left, for « Retour ». */
     private final Trail trail = new Trail();
+    /** Night, light, pages turned by themselves, the screen sideways. */
+    private Comfort comfort;
+    private final Handler handler = new Handler();
+    private final Runnable autoTurn = this::turnByItself;
+    private final Runnable ring = this::timerRang;
+    /** The page and the bar under it, painted for the night or the day. */
+    private LinearLayout column;
+    /**
+     * Counts the loads: each address differs from the last, else a new #anchor alone would only move inside the
+     * page shown, without a new layout in the new style. The book's server leaves "?v=" out.
+     */
+    private int loads;
 
     public static void open(Context context, File epub) {
         context.startActivity(new Intent(context, BookActivity.class).putExtra(EXTRA_FILE, epub.getPath()));
@@ -113,20 +130,23 @@ public class BookActivity extends ReaderActivity implements ReaderMenu.Listener 
         store = new ReaderStore(this);
         settings = store.settings();
         status = store.status();
+        comfort = store.comfort();
+        useWindow();
         file = new File(getIntent().getStringExtra(EXTRA_FILE));
         key = file.getName();
         setContentView(screen());
+        paint();
         Async.load(() -> openOrNull(file), this::opened);
     }
 
     private View screen() {
         FrameLayout root = new FrameLayout(this);
-        LinearLayout column = Ui.column(this);
+        column = Ui.column(this);
         web = new WebView(this);
         column.addView(web, new LinearLayout.LayoutParams(-1, 0, 1f));
         column.addView(footer(), Ui.matchWidth());
         root.addView(column, new FrameLayout.LayoutParams(-1, -1));
-        menu = new ReaderMenu(this, settings, this);
+        menu = new ReaderMenu(this, settings, comfort, this);
         menu.setVisibility(View.GONE);
         FrameLayout.LayoutParams bottom = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
         int gap = Ui.dp(this, 12);
@@ -179,19 +199,15 @@ public class BookActivity extends ReaderActivity implements ReaderMenu.Listener 
         exportHighlights();
         Lexicon.prepare(this);
         prepareWeb();
-        BookPosition start = startPosition();
-        load(start.chapter, start.fraction);
+        Resume start = startPosition();
+        load(start.chapter, start.fraction, start.anchor);
     }
 
-    /** SumiFlow's own position, else KOReader's progress, else the start. */
-    private BookPosition startPosition() {
-        String saved = store.position(key);
-        return saved != null ? BookPosition.decode(saved) : fromKoreader();
-    }
-
-    private BookPosition fromKoreader() {
-        double read = KoreaderSidecar.percentFinished(Streams.text(SumiFiles.koreaderSidecar(file)));
-        return BookPosition.locate(book.sizes, Math.max(0, read));
+    /** SumiFlow's own place or KOReader's, the newest; else the start. */
+    private Resume startPosition() {
+        File sidecar = SumiFiles.koreaderSidecar(file);
+        return Resume.choose(store.position(key), store.positionTime(key), Streams.text(sidecar), sidecar.lastModified(),
+                book.sizes);
     }
 
     /** Once per book: KOReader's highlights join SumiFlow's. */
@@ -223,11 +239,11 @@ public class BookActivity extends ReaderActivity implements ReaderMenu.Listener 
         ws.setJavaScriptEnabled(true);
         ws.setCacheMode(WebSettings.LOAD_NO_CACHE);
         ws.setSupportZoom(false);
-        web.setBackgroundColor(Palette.BACKGROUND);
         web.setVerticalScrollBarEnabled(false);
         web.setHorizontalScrollBarEnabled(false);
         web.setWebViewClient(new BookServer(book, getAssets(),
-                () -> ReaderCss.of(settings, Palette.BACKGROUND, Palette.LABEL, Palette.ACCENT)));
+                () -> ReaderCss.of(settings, comfort.background(Palette.BACKGROUND), comfort.text(Palette.LABEL),
+                        Palette.ACCENT)));
         web.addJavascriptInterface(new Pager(), "Sumi");
         GestureDetector detector = new GestureDetector(this, new GestureDetector.SimpleOnGestureListener() {
             @Override public boolean onSingleTapUp(MotionEvent e) {
@@ -355,7 +371,7 @@ public class BookActivity extends ReaderActivity implements ReaderMenu.Listener 
         landing = fraction;
         web.clearCache(false);
         String hash = anchor.isEmpty() ? "" : "#" + Uri.encode(anchor);
-        web.loadUrl(BookServer.HOST + Uri.encode(book.pack.spine.get(index), "/") + hash);
+        web.loadUrl(BookServer.HOST + Uri.encode(book.pack.spine.get(index), "/") + "?v=" + (++loads) + hash);
     }
 
     private BookPosition here() {
@@ -372,6 +388,7 @@ public class BookActivity extends ReaderActivity implements ReaderMenu.Listener 
         store.savePosition(key, at.encode(), overall);
         line.setProgress(overall);
         showStatus();
+        planTurn();
     }
 
     /** The bar under the page: where the reader is, the time and the battery, what is left. */
@@ -464,8 +481,12 @@ public class BookActivity extends ReaderActivity implements ReaderMenu.Listener 
      */
     @Override public void apply(ReaderSettings chosen) {
         settings = chosen;
-        known = new int[known.length];
         store.save(chosen);
+        relayout();
+    }
+
+    private void relayout() {
+        known = new int[known.length];
         String again = kept.reusable(chapter, page);
         if (again != null) reopenAt(again);
         else web.evaluateJavascript("sumiFirstChar()", first -> reopenAt(Pages.charAnchor(first)));
@@ -474,6 +495,68 @@ public class BookActivity extends ReaderActivity implements ReaderMenu.Listener 
     private void reopenAt(String anchor) {
         kept.opening(chapter, anchor);
         load(chapter, Pages.fraction(page, pages), anchor);
+    }
+
+    /** Night lays the chapter out again in its colours; held sideways, the screen is made again. */
+    @Override public void comfort(Comfort chosen) {
+        boolean recolour = chosen.night != comfort.night;
+        comfort = chosen;
+        store.saveComfort(chosen);
+        useWindow();
+        paint();
+        planTurn();
+        if (recolour) relayout();
+    }
+
+    private void useWindow() {
+        setRequestedOrientation(comfort.landscape ? ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+                : ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+        WindowManager.LayoutParams window = getWindow().getAttributes();
+        window.screenBrightness = comfort.brightness();
+        getWindow().setAttributes(window);
+    }
+
+    private void paint() {
+        int background = comfort.background(Palette.BACKGROUND);
+        int grey = comfort.secondary(Palette.SECONDARY);
+        column.setBackgroundColor(background);
+        web.setBackgroundColor(background);
+        line.setCut(background);
+        done.setTextColor(grey);
+        clock.setTextColor(grey);
+        left.setTextColor(grey);
+    }
+
+    /** The next page in a while, when pages turn by themselves; each turn, by hand or not, starts the wait again. */
+    private void planTurn() {
+        handler.removeCallbacks(autoTurn);
+        if (comfort.turnMillis() > 0) handler.postDelayed(autoTurn, comfort.turnMillis());
+    }
+
+    /** Not behind a dialog nor with the screen off: the wait starts again when the screen is back. */
+    private void turnByItself() {
+        if (hasWindowFocus()) next();
+    }
+
+    @Override public void timer(int minutes) {
+        handler.removeCallbacks(ring);
+        if (minutes > 0) handler.postDelayed(ring, minutes * 60_000L);
+    }
+
+    /** Time is up: the pages stop turning by themselves until the next turn by hand. */
+    private void timerRang() {
+        handler.removeCallbacks(autoTurn);
+        menu.timerDone();
+        new AlertDialog.Builder(this, Palette.dialogTheme())
+                .setTitle("Minuteur")
+                .setMessage("Le temps de lecture est fini.")
+                .setPositiveButton("OK", null)
+                .show();
+    }
+
+    @Override protected void onShow() {
+        super.onShow();
+        if (book != null) planTurn();
     }
 
     @Override public void back() {
@@ -664,6 +747,7 @@ public class BookActivity extends ReaderActivity implements ReaderMenu.Listener 
     }
 
     @Override protected void onDestroy() {
+        handler.removeCallbacksAndMessages(null);
         web.destroy();
         closeBook();
         super.onDestroy();

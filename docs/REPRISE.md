@@ -228,5 +228,25 @@ Une étape à la fois. Après chaque étape : tests, vérification sur le télé
      marges, etc. changent. Le temps restant vient du temps moyen par page de ce livre dans `lecture.log`
      (`ReadingSpeed`, 45 s par page avant toute lecture).
 
+8. **E et G : faits, pas commités (5 décembre 2026), vérifiés sur le téléphone avec L'Île au trésor.**
+   - E : `Resume.choose` (core) choisit la place à l'ouverture : celle de SumiFlow ou celle de KOReader, la plus récente
+     (heure gardée avec la position, clé `time:<livre>`, contre la date du fichier `.sdr/metadata.epub.lua`). Une
+     position SumiFlow sans heure (gardée avant ce changement) gagne toujours. KOReader donne son `last_xpointer`
+     (`/body/DocFragment[n]/body/…/text()[k].offset`) : SumiFlow ouvre le chapitre n et l'ancre `sumi-xp-<chemin>`, que
+     `pager.js` suit pas à pas (les textes faits seulement d'espaces ne comptent pas, comme dans KOReader ; les césures
+     ajoutées par SumiFlow non plus). Si le chemin ne mène nulle part, le dernier élément trouvé répond, sinon la part du
+     chapitre selon `percent_finished`.
+   - Chaque chargement de chapitre a maintenant `?v=n` dans son adresse (le serveur l'ignore) : sans cela, une adresse
+     qui ne change qu'après `#` ne refait pas la mise en page (le premier changement de style après une ancre ne se
+     voyait pas).
+   - G : `Comfort` (core, clé `comfort`) : « Nuit » (page noire, lettres grises, barre du bas aussi ; le menu garde le
+     thème), « Lumière » (auto, 5 à 100 %, pour cette fenêtre seulement), « Page auto » (non, 15 à 120 s ; chaque page
+     tournée relance l'attente ; elle s'arrête derrière une fenêtre de dialogue jusqu'à la page suivante tournée à la
+     main), « Paysage » (l'écran est refait couché). « Minuteur » (non, 10 à 60 min) vaut pour cette lecture seulement :
+     à la fin, une fenêtre le dit et la page auto s'arrête. Passer en paysage refait l'écran et oublie le minuteur.
+   - Le menu a deux ou trois boutons par ligne (texte 15 sp) et défile s'il ne tient pas.
+   - Pas fait : défilement continu. Les pages sont des colonnes de la largeur de l'écran ; un défilement continu demande
+     une autre mise en page entière (position, signets, surlignages, barre d'état).
+
 Idées proposées en plus : recherche dans la bibliothèque, lecture à voix haute des phrases des leçons, rappel quand la série est en
 danger, export des statistiques, mode nuit automatique.

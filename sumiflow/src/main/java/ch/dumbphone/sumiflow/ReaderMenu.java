@@ -4,7 +4,9 @@ import android.content.Context;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
+import ch.dumbphone.core.reader.Comfort;
 import ch.dumbphone.core.reader.ReaderSettings;
 import ch.dumbphone.ui.Font;
 import ch.dumbphone.ui.Palette;
@@ -12,11 +14,18 @@ import ch.dumbphone.ui.Ui;
 
 /**
  * The panel a tap in the middle of the page opens: table of contents, bookmarks, highlights and search; text size,
- * line spacing, margins, font and alignment; the way back to the page a jump left, and to the library.
+ * line spacing, margins, font and alignment; night, light, pages turned by themselves, the screen sideways and a
+ * timer; the way back to the page a jump left, and to the library. Two or three buttons a row, so it fits the
+ * screen; held sideways, it scrolls.
  */
-final class ReaderMenu extends LinearLayout {
+final class ReaderMenu extends ScrollView {
     interface Listener {
         void apply(ReaderSettings settings);
+
+        void comfort(Comfort comfort);
+
+        /** The timer set to {@code minutes} from now; 0 stops it. */
+        void timer(int minutes);
 
         void close();
 
@@ -36,52 +45,63 @@ final class ReaderMenu extends LinearLayout {
     }
 
     private final Listener listener;
+    private final LinearLayout column;
     private ReaderSettings settings;
+    private Comfort comfort;
+    private int minutes;
     private final TextView spacing;
     private final TextView margins;
     private final TextView font;
     private final TextView alignment;
+    private final TextView night;
+    private final TextView light;
+    private final TextView turn;
+    private final TextView landscape;
+    private final TextView timer;
     private final TextView back;
 
-    ReaderMenu(Context context, ReaderSettings start, Listener listener) {
+    ReaderMenu(Context context, ReaderSettings start, Comfort comfort, Listener listener) {
         super(context);
         this.listener = listener;
         this.settings = start;
-        setOrientation(VERTICAL);
+        this.comfort = comfort;
+        column = Ui.column(context);
         setBackground(Ui.rounded(Palette.CARD, Ui.dp(context, 18)));
-        int pad = Ui.dp(context, 16);
-        setPadding(pad, pad, pad, pad);
-        LinearLayout go = new LinearLayout(context);
-        go.addView(button("Sommaire", v -> listener.showContents()), new LayoutParams(0, -2, 1f));
-        go.addView(button("Aller à…", v -> listener.askPlace()), new LayoutParams(0, -2, 1f));
-        go.addView(button("Chercher", v -> listener.search()), new LayoutParams(0, -2, 1f));
-        addView(go, Ui.matchWidth());
-        LinearLayout marks = new LinearLayout(context);
-        marks.addView(button("Signets", v -> listener.showBookmarks()), new LayoutParams(0, -2, 1f));
-        marks.addView(button("Notes", v -> listener.showHighlights()), new LayoutParams(0, -2, 1f));
-        addView(marks, Ui.matchWidth());
-        LinearLayout sizes = new LinearLayout(context);
-        sizes.addView(button("A−", v -> apply(settings.withSize(-1))), new LayoutParams(0, -2, 1f));
-        sizes.addView(button("A+", v -> apply(settings.withSize(+1))), new LayoutParams(0, -2, 1f));
-        addView(sizes, Ui.matchWidth());
+        int pad = Ui.dp(context, 10);
+        column.setPadding(pad, pad, pad, pad);
+        addView(column, new LayoutParams(-1, -2));
+        row(button("Sommaire", v -> listener.showContents()), button("Aller à…", v -> listener.askPlace()),
+                button("Chercher", v -> listener.search()));
+        night = button("", v -> comfort(this.comfort.nextNight()));
+        row(button("Signets", v -> listener.showBookmarks()), button("Notes", v -> listener.showHighlights()), night);
+        row(button("A−", v -> apply(settings.withSize(-1))), button("A+", v -> apply(settings.withSize(+1))));
         spacing = button("", v -> apply(settings.nextSpacing()));
         margins = button("", v -> apply(settings.nextMargin()));
+        row(spacing, margins);
         font = button("", v -> apply(settings.withFont(settings.font.next())));
         alignment = button("", v -> apply(settings.nextAlignment()));
-        addView(spacing, Ui.matchWidth());
-        addView(margins, Ui.matchWidth());
-        addView(font, Ui.matchWidth());
-        addView(alignment, Ui.matchWidth());
-        back = button("‹  Retour à la page quittée", v -> listener.back());
-        addView(back, Ui.matchWidth());
-        addView(button("‹  Bibliothèque", v -> listener.close()), Ui.matchWidth());
+        row(font, alignment);
+        light = button("", v -> comfort(this.comfort.nextLight()));
+        turn = button("", v -> comfort(this.comfort.nextTurn()));
+        row(light, turn);
+        landscape = button("", v -> comfort(this.comfort.nextLandscape()));
+        timer = button("", v -> setTimer(Comfort.nextTimer(minutes)));
+        row(landscape, timer);
+        back = button("‹  Retour", v -> listener.back());
+        row(back, button("‹  Bibliothèque", v -> listener.close()));
         showLabels();
     }
 
+    private void row(TextView... buttons) {
+        LinearLayout row = new LinearLayout(getContext());
+        for (TextView b : buttons) row.addView(b, new LinearLayout.LayoutParams(0, -2, 1f));
+        column.addView(row, Ui.matchWidth());
+    }
+
     private TextView button(String label, View.OnClickListener action) {
-        TextView button = Ui.text(getContext(), label, 17, Font.MEDIUM, Palette.LABEL);
+        TextView button = Ui.text(getContext(), label, 15, Font.MEDIUM, Palette.LABEL);
         button.setGravity(Gravity.CENTER);
-        int pad = Ui.dp(getContext(), 13);
+        int pad = Ui.dp(getContext(), 11);
         button.setPadding(pad / 4, pad, pad / 4, pad);
         button.setSingleLine(true);
         button.setBackground(Ui.pressable(getContext()));
@@ -95,6 +115,24 @@ final class ReaderMenu extends LinearLayout {
         listener.apply(next);
     }
 
+    private void comfort(Comfort next) {
+        comfort = next;
+        showLabels();
+        listener.comfort(next);
+    }
+
+    private void setTimer(int next) {
+        minutes = next;
+        showLabels();
+        listener.timer(next);
+    }
+
+    /** The timer rang: it is off again. */
+    void timerDone() {
+        minutes = 0;
+        showLabels();
+    }
+
     /** « Retour » shows only once a jump has left a page. */
     void showBack(boolean shown) {
         back.setVisibility(shown ? VISIBLE : GONE);
@@ -103,7 +141,12 @@ final class ReaderMenu extends LinearLayout {
     private void showLabels() {
         spacing.setText("Interligne : " + settings.spacingLabel());
         margins.setText("Marges : " + settings.marginLabel());
-        font.setText("Police : " + settings.font.label);
-        alignment.setText("Alignement : " + settings.alignmentLabel());
+        font.setText(settings.font.label);
+        alignment.setText(settings.alignmentLabel());
+        night.setText(comfort.nightLabel());
+        light.setText(comfort.lightLabel());
+        turn.setText(comfort.turnLabel());
+        landscape.setText(comfort.landscapeLabel());
+        timer.setText(Comfort.timerLabel(minutes));
     }
 }

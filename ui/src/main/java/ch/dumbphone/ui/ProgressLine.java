@@ -27,6 +27,12 @@ public final class ProgressLine extends ProgressView {
         invalidate();
     }
 
+    /** The colour of the cuts: the colour behind the line. */
+    public void setCut(int color) {
+        cut.setColor(color);
+        invalidate();
+    }
+
     @Override protected void onMeasure(int widthSpec, int heightSpec) {
         setMeasuredDimension(MeasureSpec.getSize(widthSpec), Ui.dp(getContext(), 4));
     }

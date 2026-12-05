@@ -20,8 +20,50 @@
         var id = decodeURIComponent(window.location.hash.substring(1));
         var rank = /^sumi-char-([0-9]+)$/.exec(id);
         if (rank) return charPage(flatText(), parseInt(rank[1], 10));
+        if (id.indexOf('sumi-xp-') === 0) return xpointerPage(id.substring(8));
         var target = id ? document.getElementById(id) : null;
         return target ? pageOf(target) : -1;
+    }
+
+    // KOReader's place: steps from the root such as "body", "div[2]" or "text()[3]" (counted from 1 among the
+    // children of the same kind; KOReader skips text made only of spaces), then ".N", a character of that text.
+    // Where a step leads nowhere, the last element reached answers.
+    function xpointerPage(path) {
+        var parts = /^(.*?)(?:\.([0-9]+))?$/.exec(path);
+        var node = document.documentElement, steps = parts[1].split('/');
+        for (var i = 0; i < steps.length; i++) {
+            var next = steps[i] ? childAt(node, steps[i]) : node;
+            if (!next) break;
+            node = next;
+        }
+        if (node.nodeType !== 3) return pageOf(node);
+        var page = textPage(node, parseInt(parts[2] || '0', 10));
+        return page >= 0 ? page : pageOf(node.parentNode);
+    }
+
+    function childAt(node, step) {
+        var m = /^([^\[]+)(?:\[([0-9]+)\])?$/.exec(step);
+        if (!m) return null;
+        var name = m[1] === 'text()' ? null : m[1].toLowerCase(), left = parseInt(m[2] || '1', 10);
+        for (var c = node.firstChild; c; c = c.nextSibling) {
+            if (sameKind(c, name) && --left === 0) return c;
+        }
+        return null;
+    }
+
+    function sameKind(node, name) {
+        if (name === null) return node.nodeType === 3 && /\S/.test(node.nodeValue);
+        return node.nodeType === 1 && node.localName.toLowerCase() === name;
+    }
+
+    // The page of character "offset" of a text; the soft hyphens SumiFlow adds were never in KOReader's text.
+    function textPage(node, offset) {
+        var places = [], seen = 0;
+        for (var i = 0; i < node.nodeValue.length; i++) {
+            if (node.nodeValue.charAt(i) === SOFT_HYPHEN) continue;
+            if (seen++ >= offset) places.push({node: node, offset: i});
+        }
+        return charPage({places: places}, 0);
     }
 
     // The page a character of the flat text is on, or -1 past the end. A space the layout swallowed has no

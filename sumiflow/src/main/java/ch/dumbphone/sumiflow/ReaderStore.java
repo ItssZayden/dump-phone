@@ -4,6 +4,7 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import ch.dumbphone.core.reader.Bookmark;
 import ch.dumbphone.core.reader.Bookmarks;
+import ch.dumbphone.core.reader.Comfort;
 import ch.dumbphone.core.reader.Highlight;
 import ch.dumbphone.core.reader.Highlights;
 import ch.dumbphone.core.reader.MangaMode;
@@ -32,6 +33,14 @@ final class ReaderStore {
         prefs.edit().putString("settings", settings.encode()).apply();
     }
 
+    Comfort comfort() {
+        return Comfort.decode(prefs.getString("comfort", null));
+    }
+
+    void saveComfort(Comfort comfort) {
+        prefs.edit().putString("comfort", comfort.encode()).apply();
+    }
+
     /** What the bar under the page shows: see {@link StatusBar}. */
     int status() {
         return StatusBar.mode(prefs.getInt("status", 0));
@@ -46,8 +55,14 @@ final class ReaderStore {
         return prefs.getString("pos:" + key, null);
     }
 
+    /** When the position was last saved; 0 when it was saved before times were kept. */
+    long positionTime(String key) {
+        return prefs.getLong("time:" + key, 0);
+    }
+
     void savePosition(String key, String position, double progress) {
         prefs.edit().putString("pos:" + key, position).putFloat("progress:" + key, (float) progress)
+                .putLong("time:" + key, System.currentTimeMillis())
                 .putString("last", key).putString("recent", Recent.encode(Recent.push(recent(), key, RECENT))).apply();
     }
 
