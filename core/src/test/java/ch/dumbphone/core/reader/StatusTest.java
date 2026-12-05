@@ -131,6 +131,17 @@ public class StatusTest {
         assertEquals("09:05  ·  85 %", StatusBar.clock(9, 5, 85));
     }
 
+    @Test public void theTopMenuShowsTheTimeAndTheBatteryAsKoreader() {
+        assertEquals("21:07 · 9%", StatusBar.menuClock(21, 7, 9));
+    }
+
+    @Test public void eachModeHasANameForTheMenu() {
+        assertEquals(StatusBar.MODES, StatusBar.labels().length);
+        assertEquals("Pourcentage du livre, pages du chapitre", StatusBar.labels()[0]);
+        assertEquals("Page du livre, temps du chapitre", StatusBar.labels()[1]);
+        assertEquals("Page du livre, temps du livre", StatusBar.labels()[2]);
+    }
+
     // --- going to a place in the book
 
     @Test public void aPlaceIsTypedAsAPageOrAShareOrChosenWithTheSlider() {

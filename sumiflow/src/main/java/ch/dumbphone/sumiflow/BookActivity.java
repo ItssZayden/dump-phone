@@ -12,6 +12,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.view.GestureDetector;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
@@ -24,7 +25,11 @@ import android.widget.TextView;
 import android.widget.Toast;
 import ch.dumbphone.core.dict.Dictionaries;
 import ch.dumbphone.core.dict.DictionaryPage;
+import ch.dumbphone.core.Durations;
 import ch.dumbphone.core.launcher.Swipe;
+import ch.dumbphone.core.menu.MenuActivation;
+import ch.dumbphone.core.menu.MenuZone;
+import ch.dumbphone.core.menu.TouchMenu;
 import ch.dumbphone.core.reader.BookLink;
 import ch.dumbphone.core.reader.BookPages;
 import ch.dumbphone.core.reader.BookPosition;
@@ -61,6 +66,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.List;
+import java.util.Locale;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -68,7 +74,7 @@ import org.json.JSONObject;
  * Reads one EPUB, full screen, page by page. The browser engine lays each chapter out in screen-wide
  * columns; taps on the sides, swipes and the volume keys turn the pages; a tap in the middle opens the menu.
  */
-public class BookActivity extends ReaderActivity implements ReaderMenu.Listener {
+public class BookActivity extends ReaderActivity implements ReaderMenu.Listener, BookMenu.Reader {
     static final String EXTRA_FILE = "file";
     private static final int MAX_FOUND = 100;
 
@@ -94,6 +100,17 @@ public class BookActivity extends ReaderActivity implements ReaderMenu.Listener 
     private double overall;
     private ProgressLine line;
     private ReaderMenu menu;
+    /** The whole screen, to lay KOReader's top menu over the page. */
+    private FrameLayout root;
+    /** KOReader's top menu while it is open, else null. */
+    private TopMenu topMenu;
+    /** KOReader's folded corner, shown on a page with a bookmark. */
+    private KoIcons.IconView dogEar;
+    /** When the timer rings, in the clock of {@link System#currentTimeMillis()}; 0 when it is off. */
+    private long timerEnd;
+    /** The last search and what it found, for « Derniers résultats de recherche en texte intégral ». */
+    private String lastWords;
+    private List<Found> lastFound;
     private int chapter;
     private int page;
     private int pages = 1;
@@ -140,7 +157,7 @@ public class BookActivity extends ReaderActivity implements ReaderMenu.Listener 
     }
 
     private View screen() {
-        FrameLayout root = new FrameLayout(this);
+        root = new FrameLayout(this);
         column = Ui.column(this);
         web = new WebView(this);
         column.addView(web, new LinearLayout.LayoutParams(-1, 0, 1f));
@@ -152,6 +169,10 @@ public class BookActivity extends ReaderActivity implements ReaderMenu.Listener 
         int gap = Ui.dp(this, 12);
         bottom.setMargins(gap, gap, gap, gap);
         root.addView(menu, bottom);
+        dogEar = new KoIcons.IconView(this, "dogear", Palette.LABEL);
+        dogEar.setVisibility(View.GONE);
+        int ear = Ui.dp(this, 22);
+        root.addView(dogEar, new FrameLayout.LayoutParams(ear, ear, Gravity.TOP | Gravity.END));
         return root;
     }
 
@@ -247,10 +268,19 @@ public class BookActivity extends ReaderActivity implements ReaderMenu.Listener 
         web.addJavascriptInterface(new Pager(), "Sumi");
         GestureDetector detector = new GestureDetector(this, new GestureDetector.SimpleOnGestureListener() {
             @Override public boolean onSingleTapUp(MotionEvent e) {
-                TapZone zone = TapZone.of(e.getX(), web.getWidth(), false);
-                web.evaluateJavascript("sumiLinkAt(" + e.getX() + "," + e.getY() + "," + web.getWidth() + ")",
-                        found -> tapped(found, zone));
+                float x = e.getX();
+                float y = e.getY();
+                web.evaluateJavascript("sumiLinkAt(" + x + "," + y + "," + web.getWidth() + ")",
+                        found -> tapped(found, x, y));
                 return true;
+            }
+
+            /** As in KOReader, a swipe down from the top of the page opens the top menu. */
+            @Override public boolean onFling(MotionEvent a, MotionEvent b, float vx, float vy) {
+                boolean down = a != null && MenuZone.swipeOpens(a.getY(), web.getHeight(),
+                        Swipe.of(b.getX() - a.getX(), b.getY() - a.getY(), vx, vy), store.menuActivation().swipe);
+                if (down) showTopMenu(a.getX());
+                return down;
             }
 
             @Override public void onLongPress(MotionEvent e) {
@@ -260,10 +290,23 @@ public class BookActivity extends ReaderActivity implements ReaderMenu.Listener 
         web.setOnTouchListener((v, e) -> detector.onTouchEvent(e) || true);
     }
 
-    /** A tap on a link follows it; anywhere else it turns the page or opens the menu. */
-    private void tapped(String found, TapZone zone) {
+    /**
+     * A tap on a link follows it, as in KOReader where links come first; at the top of the page it opens KOReader's
+     * top menu, or in the top right corner marks the page; elsewhere it turns the page or opens the panel.
+     */
+    private void tapped(String found, float x, float y) {
         JSONObject link = linkOrNull(found);
-        if (link == null) controls.tap(zone); else follow(link);
+        if (link != null) follow(link);
+        else if (book != null) tappedPage(x, y);
+    }
+
+    private void tappedPage(float x, float y) {
+        MenuZone top = MenuZone.of(x, y, web.getWidth(), web.getHeight(), store.menuActivation().tap);
+        if (top == MenuZone.NONE) controls.tap(TapZone.of(x, web.getWidth(), false)); else tappedTop(top, x);
+    }
+
+    private void tappedTop(MenuZone top, float x) {
+        if (top == MenuZone.MENU) showTopMenu(x); else toggleBookmark();
     }
 
     private static JSONObject linkOrNull(String json) {
@@ -307,7 +350,7 @@ public class BookActivity extends ReaderActivity implements ReaderMenu.Listener 
 
     /** False when no jump is left to undo. */
     private boolean goBack() {
-        BookPosition at = trail.back();
+        BookPosition at = trail.back(here());
         if (at != null) load(at.chapter, at.fraction);
         return at != null;
     }
@@ -389,6 +432,7 @@ public class BookActivity extends ReaderActivity implements ReaderMenu.Listener 
         line.setProgress(overall);
         showStatus();
         planTurn();
+        dogEar.setVisibility(bookmarkHere() >= 0 ? View.VISIBLE : View.GONE);
     }
 
     /** The bar under the page: where the reader is, the time and the battery, what is left. */
@@ -465,8 +509,9 @@ public class BookActivity extends ReaderActivity implements ReaderMenu.Listener 
         return Swipe.LEFT;
     }
 
+    /** Not while the top menu is open: its own swipes turn its pages. */
     @Override protected boolean canTurn() {
-        return book != null;
+        return book != null && topMenu == null;
     }
 
     private void toggleMenu() {
@@ -482,7 +527,14 @@ public class BookActivity extends ReaderActivity implements ReaderMenu.Listener 
     @Override public void apply(ReaderSettings chosen) {
         settings = chosen;
         store.save(chosen);
+        menu.sync(settings, comfort);
+        redrawTopMenu();
         relayout();
+    }
+
+    /** A choice made in a box opened from the top menu shows at once in the menu, still open under it. */
+    private void redrawTopMenu() {
+        if (topMenu != null) topMenu.render();
     }
 
     private void relayout() {
@@ -502,6 +554,8 @@ public class BookActivity extends ReaderActivity implements ReaderMenu.Listener 
         boolean recolour = chosen.night != comfort.night;
         comfort = chosen;
         store.saveComfort(chosen);
+        menu.sync(settings, comfort);
+        redrawTopMenu();
         useWindow();
         paint();
         planTurn();
@@ -522,6 +576,7 @@ public class BookActivity extends ReaderActivity implements ReaderMenu.Listener 
         column.setBackgroundColor(background);
         web.setBackgroundColor(background);
         line.setCut(background);
+        dogEar.setColor(comfort.text(Palette.LABEL));
         done.setTextColor(grey);
         clock.setTextColor(grey);
         left.setTextColor(grey);
@@ -540,11 +595,15 @@ public class BookActivity extends ReaderActivity implements ReaderMenu.Listener 
 
     @Override public void timer(int minutes) {
         handler.removeCallbacks(ring);
+        timerEnd = minutes > 0 ? System.currentTimeMillis() + minutes * 60_000L : 0;
+        menu.timerSet(minutes);
+        redrawTopMenu();
         if (minutes > 0) handler.postDelayed(ring, minutes * 60_000L);
     }
 
     /** Time is up: the pages stop turning by themselves until the next turn by hand. */
     private void timerRang() {
+        timerEnd = 0;
         handler.removeCallbacks(autoTurn);
         menu.timerDone();
         new AlertDialog.Builder(this, Palette.dialogTheme())
@@ -580,17 +639,38 @@ public class BookActivity extends ReaderActivity implements ReaderMenu.Listener 
         if (target >= 0) jump(target, entry.anchor);
     }
 
+    /** As KOReader's « Signets », the bookmarks then the highlights and notes, in one list. */
     @Override public void showBookmarks() {
         menu.setVisibility(View.GONE);
         List<Bookmark> marks = store.bookmarks(key);
-        String[] items = new String[marks.size() + 1];
+        List<Highlight> notes = store.highlights(key);
+        String[] lines = highlightLines(notes);
+        String[] items = new String[1 + marks.size() + lines.length];
         items[0] = "+  Marquer cette page";
         for (int i = 0; i < marks.size(); i++) items[i + 1] = marks.get(i).label;
-        BookDialogs.choose(this, "Signets", items, -1, i -> bookmarkChosen(marks, i));
+        System.arraycopy(lines, 0, items, 1 + marks.size(), lines.length);
+        BookDialogs.choose(this, "Signets", items, -1, i -> bookmarkChosen(marks, notes, i));
     }
 
-    private void bookmarkChosen(List<Bookmark> marks, int item) {
-        if (item == 0) addBookmark(); else openBookmark(marks, item - 1);
+    private void bookmarkChosen(List<Bookmark> marks, List<Highlight> notes, int item) {
+        if (item == 0) addBookmark(); else openAnnotation(marks, notes, item - 1);
+    }
+
+    private void openAnnotation(List<Bookmark> marks, List<Highlight> notes, int index) {
+        if (index < marks.size()) openBookmark(marks, index); else openHighlight(notes, index - marks.size());
+    }
+
+    /** The bookmark at the start of the page shown, or -1. */
+    private int bookmarkHere() {
+        return Bookmarks.indexAt(store.bookmarks(key), here());
+    }
+
+    /** KOReader's tap in the top right corner: the page gets a bookmark, or loses it. */
+    private void toggleBookmark() {
+        int at = bookmarkHere();
+        if (at < 0) addBookmark();
+        else store.saveBookmarks(key, Bookmarks.remove(store.bookmarks(key), at));
+        dogEar.setVisibility(at < 0 ? View.VISIBLE : View.GONE);
     }
 
     private void openBookmark(List<Bookmark> marks, int index) {
@@ -603,7 +683,7 @@ public class BookActivity extends ReaderActivity implements ReaderMenu.Listener 
     private void addBookmark() {
         String label = TableOfContents.titleOf(book.toc, book.pack.spine, chapter) + "  ·  " + Math.round(overall * 100) + " %";
         store.saveBookmarks(key, Bookmarks.add(store.bookmarks(key), new Bookmark(here(), label)));
-        toast("Signet ajouté");
+        dogEar.setVisibility(View.VISIBLE);
     }
 
     /**
@@ -718,6 +798,8 @@ public class BookActivity extends ReaderActivity implements ReaderMenu.Listener 
     }
 
     private void showFound(String words, List<Found> found) {
+        lastWords = words;
+        lastFound = found;
         if (found.isEmpty()) toast("Rien trouvé pour « " + words + " »");
         else BookDialogs.choose(this, results(found.size()), lines(found), -1, i -> openFound(words, found.get(i)));
     }
@@ -746,7 +828,12 @@ public class BookActivity extends ReaderActivity implements ReaderMenu.Listener 
         Toast.makeText(this, text, Toast.LENGTH_SHORT).show();
     }
 
+    /** With KOReader's top menu open, up one level; else the panel closes, else the last jump is undone. */
     @Override public void onBackPressed() {
+        if (topMenu != null) topMenu.up(); else backBelowTopMenu();
+    }
+
+    private void backBelowTopMenu() {
         if (menu.getVisibility() == View.VISIBLE) menu.setVisibility(View.GONE); else if (!goBack()) super.onBackPressed();
     }
 
@@ -759,5 +846,130 @@ public class BookActivity extends ReaderActivity implements ReaderMenu.Listener 
 
     private void closeBook() {
         SumiFiles.close(book);
+    }
+
+    // --- KOReader's top menu
+
+    /** Opens on the first tab for a tap on the left, the last on the right, the tab used last in the middle. */
+    private void showTopMenu(float x) {
+        if (topMenu != null || book == null) return;
+        menu.setVisibility(View.GONE);
+        TouchMenu touch = new TouchMenu(new BookMenu(this, this).tabs(), TopMenu.fit(this, root.getHeight()),
+                store.menuTab(key));
+        touch.show(MenuZone.tab(x, web.getWidth(), touch.remembered(), touch.tabCount()));
+        topMenu = new TopMenu(this, touch, new TopMenu.Listener() {
+            @Override public void closed(int tab) {
+                closeTopMenu(tab);
+            }
+
+            @Override public String clock() {
+                Calendar now = Calendar.getInstance();
+                return StatusBar.menuClock(now.get(Calendar.HOUR_OF_DAY), now.get(Calendar.MINUTE), battery());
+            }
+
+            @Override public String date() {
+                return new java.text.SimpleDateFormat("EEEE d MMMM yyyy, HH:mm", Locale.FRENCH)
+                        .format(new java.util.Date());
+            }
+
+            @Override public TopMenu.Colours colours() {
+                return new TopMenu.Colours(comfort.background(Palette.BACKGROUND), comfort.text(Palette.LABEL),
+                        comfort.secondary(Palette.SECONDARY));
+            }
+        });
+        root.addView(topMenu, new FrameLayout.LayoutParams(-1, -1));
+    }
+
+    private void closeTopMenu(int tab) {
+        store.saveMenuTab(key, tab);
+        root.removeView(topMenu);
+        topMenu = null;
+    }
+
+    /** With the top menu open, the volume keys turn its pages. */
+    @Override public boolean onKeyDown(int code, KeyEvent event) {
+        if (topMenu == null) return super.onKeyDown(code, event);
+        return topMenu.key(code) || super.onKeyDown(code, event);
+    }
+
+    @Override public void goToPage() {
+        BookDialogs.askPageOrShare(this, pagesNow().total(), typed -> {
+            if (!typed.isEmpty()) goToPlace(GoTo.where(typed, overall, book.sizes, pagesNow()));
+        });
+    }
+
+    @Override public void skim() {
+        askPlace();
+    }
+
+    @Override public boolean canGoBack() {
+        return !trail.isEmpty();
+    }
+
+    @Override public boolean canGoForward() {
+        return trail.hasAhead();
+    }
+
+    @Override public void forward() {
+        BookPosition at = trail.forward(here());
+        if (at != null) load(at.chapter, at.fraction);
+    }
+
+    @Override public ReaderSettings settings() {
+        return settings;
+    }
+
+    @Override public Comfort comfortNow() {
+        return comfort;
+    }
+
+    @Override public int statusMode() {
+        return status;
+    }
+
+    @Override public void statusMode(int mode) {
+        status = mode;
+        store.saveStatus(mode);
+        showStatus();
+    }
+
+    @Override public MenuActivation menuActivation() {
+        return store.menuActivation();
+    }
+
+    @Override public void menuActivation(MenuActivation chosen) {
+        store.saveMenuActivation(chosen);
+    }
+
+    @Override public String timerLeft() {
+        long left = timerEnd - System.currentTimeMillis();
+        return left > 0 ? Durations.clock(left) : "";
+    }
+
+    @Override public void lookUpTyped() {
+        BookDialogs.askLookUp(this, "Rechercher dans les dictionnaires", word -> {
+            if (!word.isEmpty()) lookUp(word);
+        });
+    }
+
+    @Override public void wikipediaTyped() {
+        BookDialogs.askLookUp(this, "Recherche Wikipédia", word -> {
+            if (!word.isEmpty()) WordActions.wikipedia(this, word);
+        });
+    }
+
+    @Override public boolean hasLastSearch() {
+        return lastFound != null;
+    }
+
+    @Override public void lastSearch() {
+        if (lastFound != null) showFound(lastWords, lastFound);
+    }
+
+    /** As KOReader's « Infos sur le livre »: title, authors, file, folder, size, pages. */
+    @Override public void bookInfo() {
+        BookDialogs.text(this, "Infos sur le livre", "Titre : " + book.pack.title + "\nAuteurs : " + book.pack.author
+                + "\nNom du fichier : " + file.getName() + "\nDossier : " + file.getParent()
+                + "\nTaille : " + (file.length() + 1023) / 1024 + " Ko\nPages : " + pagesNow().total());
     }
 }

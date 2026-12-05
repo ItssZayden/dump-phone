@@ -141,6 +141,19 @@ final class ReaderMenu extends ScrollView {
         listener.timer(next);
     }
 
+    /** Settings changed elsewhere (KOReader's top menu): the panel shows them and starts from them. */
+    void sync(ReaderSettings now, Comfort comfortNow) {
+        settings = now;
+        comfort = comfortNow;
+        showLabels();
+    }
+
+    /** The timer set elsewhere. */
+    void timerSet(int next) {
+        minutes = next;
+        showLabels();
+    }
+
     /** The timer rang: it is off again. */
     void timerDone() {
         minutes = 0;

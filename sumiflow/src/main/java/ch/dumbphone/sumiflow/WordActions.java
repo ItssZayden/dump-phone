@@ -52,7 +52,8 @@ final class WordActions {
         return new File(Environment.getExternalStorageDirectory(), DeckFiles.FOLDER);
     }
 
-    private static void wikipedia(Context context, String word) {
+    /** The summary of the word's Wikipédia page, in a dialog. */
+    static void wikipedia(Context context, String word) {
         toast(context, "Wikipédia…");
         Async.load(() -> summary(word), text -> BookDialogs.text(context, word.trim(), text));
     }

@@ -122,4 +122,30 @@ public class LinksTest {
         assertEquals(Trail.MOST, count);
         assertEquals(5, last.chapter);
     }
+    // --- and forward again, as KOReader's « Avancer vers l'emplacement suivant »
+
+    @Test public void forwardReturnsToThePlaceBackLeftAndBackAgainWorks() {
+        Trail trail = new Trail();
+        trail.leave(new BookPosition(0, 0.5));
+        assertFalse(trail.hasAhead());
+        assertEquals(0, trail.back(new BookPosition(4, 0.2)).chapter);
+        assertTrue(trail.hasAhead());
+        assertTrue(trail.isEmpty());
+        BookPosition again = trail.forward(new BookPosition(0, 0.5));
+        assertEquals(4, again.chapter);
+        assertFalse(trail.hasAhead());
+        assertEquals(0.5, trail.back(again).fraction, 1e-9);
+        assertEquals(4, trail.forward(new BookPosition(0, 0.5)).chapter);
+    }
+
+    @Test public void aNewJumpForgetsTheWayForwardAndNothingToGoBackToLeavesNothingAhead() {
+        Trail trail = new Trail();
+        assertNull(trail.back(new BookPosition(1, 0)));
+        assertFalse(trail.hasAhead());
+        assertNull(trail.forward(new BookPosition(1, 0)));
+        trail.leave(new BookPosition(0, 0));
+        trail.back(new BookPosition(3, 0));
+        trail.leave(new BookPosition(0, 0.9));
+        assertFalse(trail.hasAhead());
+    }
 }

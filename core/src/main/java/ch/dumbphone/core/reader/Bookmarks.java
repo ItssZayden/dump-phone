@@ -22,6 +22,12 @@ public final class Bookmarks {
         if (BookPosition.compare(m.at, at) != 0) next.add(m);
     }
 
+    /** Where the bookmark at exactly {@code at} is in the list, or -1. */
+    public static int indexAt(List<Bookmark> marks, BookPosition at) {
+        for (int i = 0; i < marks.size(); i++) if (BookPosition.compare(marks.get(i).at, at) == 0) return i;
+        return -1;
+    }
+
     /** A new list without the bookmark at {@code index}. */
     public static List<Bookmark> remove(List<Bookmark> marks, int index) {
         return Lists.without(marks, index);

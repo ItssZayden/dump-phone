@@ -90,4 +90,13 @@ public class BookmarksSearchTest {
         assertTrue(css.contains("span.sumi-hl { background-color: rgba(175, 82, 222, 0.2) !important; }"));
         assertTrue(css.contains("span.sumi-pick { background-color: rgba(175, 82, 222, 0.5) !important; }"));
     }
+    @Test public void theBookmarkOfAPlaceIsFoundByItsPosition() {
+        java.util.List<Bookmark> marks = new java.util.ArrayList<>();
+        marks.add(new Bookmark(new BookPosition(1, 0.25), "a"));
+        marks.add(new Bookmark(new BookPosition(3, 0.5), "b"));
+        org.junit.Assert.assertEquals(1, Bookmarks.indexAt(marks, new BookPosition(3, 0.5)));
+        org.junit.Assert.assertEquals(0, Bookmarks.indexAt(marks, new BookPosition(1, 0.25)));
+        org.junit.Assert.assertEquals(-1, Bookmarks.indexAt(marks, new BookPosition(3, 0.6)));
+        org.junit.Assert.assertEquals(-1, Bookmarks.indexAt(new java.util.ArrayList<>(), new BookPosition(0, 0)));
+    }
 }

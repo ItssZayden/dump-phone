@@ -2,6 +2,7 @@ package ch.dumbphone.sumiflow;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import ch.dumbphone.core.menu.MenuActivation;
 import ch.dumbphone.core.reader.Bookmark;
 import ch.dumbphone.core.reader.Bookmarks;
 import ch.dumbphone.core.reader.Comfort;
@@ -48,6 +49,24 @@ final class ReaderStore {
 
     void saveStatus(int mode) {
         prefs.edit().putInt("status", mode).apply();
+    }
+
+    /** The tab of the top menu used last in this book, as KOReader keeps it per book. */
+    int menuTab(String key) {
+        return prefs.getInt("menutab:" + key, 0);
+    }
+
+    void saveMenuTab(String key, int tab) {
+        prefs.edit().putInt("menutab:" + key, tab).apply();
+    }
+
+    /** KOReader's « Activation du menu »: with a tap, a swipe down, or both (the default). */
+    MenuActivation menuActivation() {
+        return MenuActivation.of(prefs.getBoolean("menu-tap", true), prefs.getBoolean("menu-swipe", true));
+    }
+
+    void saveMenuActivation(MenuActivation chosen) {
+        prefs.edit().putBoolean("menu-tap", chosen.tap).putBoolean("menu-swipe", chosen.swipe).apply();
     }
 
     /** Null before the first reading. */

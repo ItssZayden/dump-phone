@@ -184,6 +184,22 @@ final class BookDialogs {
         }, query);
     }
 
+    /** KOReader's « Aller à la page »: a page of the book or a share of it, typed. */
+    static void askPageOrShare(Context context, int pages, Query query) {
+        ask(context, "Aller à la page", "Aller", field -> {
+            field.setSingleLine(true);
+            field.setHint("Page (1 à " + pages + ") ou 42 %");
+        }, query);
+    }
+
+    /** A word for the dictionaries or Wikipédia, typed. */
+    static void askLookUp(Context context, String title, Query query) {
+        ask(context, title, "Rechercher", field -> {
+            field.setSingleLine(true);
+            field.setHint("Mot ou expression");
+        }, query);
+    }
+
     /** A page number, for a PDF of {@code pages} pages. */
     static void askPage(Context context, int pages, Query query) {
         ask(context, "Aller à la page", "Aller", field -> {

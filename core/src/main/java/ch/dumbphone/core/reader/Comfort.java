@@ -46,6 +46,47 @@ public final class Comfort {
         return new Comfort(night, light, turn, !landscape);
     }
 
+    public Comfort withNight(boolean on) {
+        return new Comfort(on, light, turn, landscape);
+    }
+
+    public Comfort withLandscape(boolean on) {
+        return new Comfort(night, light, turn, on);
+    }
+
+    /** Step {@code index} of {@link #LIGHTS}; out of the list, the light stays. */
+    public Comfort withLight(int index) {
+        return new Comfort(night, inRange(index, LIGHTS.length) ? index : light, turn, landscape);
+    }
+
+    /** Step {@code index} of {@link #TURNS}; out of the list, the turn stays. */
+    public Comfort withTurn(int index) {
+        return new Comfort(night, light, inRange(index, TURNS.length) ? index : turn, landscape);
+    }
+
+    public static String[] lightLabels() {
+        String[] labels = new String[LIGHTS.length];
+        labels[0] = "Automatique";
+        for (int i = 1; i < labels.length; i++) labels[i] = LIGHTS[i] + " %";
+        return labels;
+    }
+
+    public static String[] turnLabels() {
+        return labels(TURNS, "Jamais", " s", " min");
+    }
+
+    public static String[] timerLabels() {
+        return labels(TIMERS, "Désactivé", " min", " h");
+    }
+
+    /** Step 0 is {@code off}; the others in {@code unit}, or in the next unit (60 times larger) when they are whole. */
+    private static String[] labels(int[] steps, String off, String unit, String larger) {
+        String[] labels = new String[steps.length];
+        labels[0] = off;
+        for (int i = 1; i < labels.length; i++) labels[i] = steps[i] % 60 == 0 ? steps[i] / 60 + larger : steps[i] + unit;
+        return labels;
+    }
+
     /** For the window: 0 to 1, or -1 to leave the light to the system. */
     public float brightness() {
         return light == 0 ? -1f : LIGHTS[light] / 100f;

@@ -87,4 +87,26 @@ public class ComfortTest {
         assertEquals("10 15 20 30 45 60 0 ", steps.toString());
         assertEquals(10, Comfort.nextTimer(7));
     }
+    // --- chosen from a list, as KOReader's top menu does
+
+    @Test public void eachStepCanBeChosenFromAListThatNamesThem() {
+        Comfort c = START.withLight(3).withTurn(2).withNight(true).withLandscape(true);
+        assertEquals("1 3 2 1", c.encode());
+        assertEquals("0 3 2 1", c.withNight(false).encode());
+        assertEquals("1 3 2 0", c.withLandscape(false).encode());
+        assertEquals("Automatique", Comfort.lightLabels()[0]);
+        assertEquals("30 %", Comfort.lightLabels()[3]);
+        assertEquals(Comfort.LIGHTS.length, Comfort.lightLabels().length);
+        assertEquals("Jamais", Comfort.turnLabels()[0]);
+        assertEquals("2 min", Comfort.turnLabels()[6]);
+        assertEquals("45 s", Comfort.turnLabels()[3]);
+        assertEquals(Comfort.TURNS.length, Comfort.turnLabels().length);
+        assertEquals("1 h", Comfort.timerLabels()[6]);
+        assertEquals("10 min", Comfort.timerLabels()[1]);
+        assertEquals("Désactivé", Comfort.timerLabels()[0]);
+    }
+
+    @Test public void aStepOutOfTheListKeepsTheCurrentOne() {
+        assertEquals("0 0 0 0", START.withLight(Comfort.LIGHTS.length).withTurn(-1).encode());
+    }
 }

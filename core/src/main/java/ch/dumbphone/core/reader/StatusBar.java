@@ -57,6 +57,17 @@ public final class StatusBar {
         return stored < MODES ? Math.max(0, stored) : 0;
     }
 
+    /** The names of the modes, for the menu. */
+    public static String[] labels() {
+        return new String[] {"Pourcentage du livre, pages du chapitre", "Page du livre, temps du chapitre",
+                "Page du livre, temps du livre"};
+    }
+
+    /** The time and the battery at the foot of the top menu, as KOReader writes them. */
+    public static String menuClock(int hour, int minute, int battery) {
+        return String.format(Locale.ROOT, "%02d:%02d · %d%%", hour, minute, battery);
+    }
+
     public static String clock(int hour, int minute, int battery) {
         return String.format(Locale.ROOT, "%02d:%02d  ·  %d %%", hour, minute, battery);
     }
