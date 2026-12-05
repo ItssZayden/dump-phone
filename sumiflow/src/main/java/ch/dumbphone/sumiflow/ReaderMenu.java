@@ -28,6 +28,9 @@ final class ReaderMenu extends LinearLayout {
 
         void search();
 
+        /** A page or a share of the book, typed or chosen with a slider. */
+        void askPlace();
+
         /** Back to the page a jump left. */
         void back();
     }
@@ -50,6 +53,7 @@ final class ReaderMenu extends LinearLayout {
         setPadding(pad, pad, pad, pad);
         LinearLayout go = new LinearLayout(context);
         go.addView(button("Sommaire", v -> listener.showContents()), new LayoutParams(0, -2, 1f));
+        go.addView(button("Aller à…", v -> listener.askPlace()), new LayoutParams(0, -2, 1f));
         go.addView(button("Chercher", v -> listener.search()), new LayoutParams(0, -2, 1f));
         addView(go, Ui.matchWidth());
         LinearLayout marks = new LinearLayout(context);

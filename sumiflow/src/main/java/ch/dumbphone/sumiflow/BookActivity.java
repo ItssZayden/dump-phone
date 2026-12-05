@@ -3,7 +3,9 @@ package ch.dumbphone.sumiflow;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.net.Uri;
+import android.os.BatteryManager;
 import android.os.Bundle;
 import android.view.GestureDetector;
 import android.view.Gravity;
@@ -21,11 +23,13 @@ import ch.dumbphone.core.dict.Dictionaries;
 import ch.dumbphone.core.dict.DictionaryPage;
 import ch.dumbphone.core.launcher.Swipe;
 import ch.dumbphone.core.reader.BookLink;
+import ch.dumbphone.core.reader.BookPages;
 import ch.dumbphone.core.reader.BookPosition;
 import ch.dumbphone.core.reader.BookSearch;
 import ch.dumbphone.core.reader.Bookmark;
 import ch.dumbphone.core.reader.Bookmarks;
 import ch.dumbphone.core.reader.Footnote;
+import ch.dumbphone.core.reader.GoTo;
 import ch.dumbphone.core.reader.Highlight;
 import ch.dumbphone.core.reader.Highlights;
 import ch.dumbphone.core.reader.HighlightsExport;
@@ -37,6 +41,8 @@ import ch.dumbphone.core.reader.ReaderSettings;
 import ch.dumbphone.core.reader.ReadingLog;
 import ch.dumbphone.core.reader.TableOfContents;
 import ch.dumbphone.core.reader.TapZone;
+import ch.dumbphone.core.reader.ReadingSpeed;
+import ch.dumbphone.core.reader.StatusBar;
 import ch.dumbphone.core.reader.Trail;
 import ch.dumbphone.core.reader.TocEntry;
 import ch.dumbphone.ui.Streams;
@@ -48,6 +54,7 @@ import ch.dumbphone.ui.Ui;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Calendar;
 import java.util.List;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -68,6 +75,18 @@ public class BookActivity extends ReaderActivity implements ReaderMenu.Listener 
     private WebView web;
     private TextView done;
     private TextView left;
+    /** The time and the battery, in the middle of the bar. */
+    private TextView clock;
+    /** What the bar under the page shows: see {@link StatusBar}. */
+    private int status;
+    /** How long a page of this book takes, for the time left. */
+    private ReadingSpeed speed = ReadingSpeed.of("", "");
+    /** How much text each chapter holds, to guess the pages of the book; the file sizes until it is known. */
+    private long[] weights = new long[0];
+    /** The pages of each chapter laid out with the present settings; 0 for the others. */
+    private int[] known = new int[0];
+    /** Share of the book read, as last shown. */
+    private double overall;
     private ProgressLine line;
     private ReaderMenu menu;
     private int chapter;
@@ -93,6 +112,7 @@ public class BookActivity extends ReaderActivity implements ReaderMenu.Listener 
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
         store = new ReaderStore(this);
         settings = store.settings();
+        status = store.status();
         file = new File(getIntent().getStringExtra(EXTRA_FILE));
         key = file.getName();
         setContentView(screen());
@@ -118,16 +138,19 @@ public class BookActivity extends ReaderActivity implements ReaderMenu.Listener 
     private View footer() {
         LinearLayout footer = Ui.column(this);
         int side = Ui.dp(this, 16);
-        footer.setPadding(side, 0, side, Ui.dp(this, 6));
+        footer.setPadding(side, Ui.dp(this, 4), side, Ui.dp(this, 6));
         line = new ProgressLine(this);
         footer.addView(line, Ui.matchWidth());
         LinearLayout texts = new LinearLayout(this);
         done = Ui.text(this, "", 12, Font.MEDIUM, Palette.SECONDARY);
+        clock = Ui.text(this, "", 12, Font.MEDIUM, Palette.SECONDARY);
         left = Ui.text(this, "", 12, Font.MEDIUM, Palette.SECONDARY);
         left.setGravity(Gravity.END);
         texts.addView(done, new LinearLayout.LayoutParams(0, -2, 1f));
+        texts.addView(clock, new LinearLayout.LayoutParams(-2, -2));
         texts.addView(left, new LinearLayout.LayoutParams(0, -2, 1f));
         footer.addView(texts, Ui.matchWidth());
+        footer.setOnClickListener(v -> nextStatus());
         return footer;
     }
 
@@ -146,7 +169,12 @@ public class BookActivity extends ReaderActivity implements ReaderMenu.Listener 
             return;
         }
         book = opened;
+        speed = ReadingSpeed.of(Streams.text(SumiFiles.log()), key);
         SumiFiles.append(SumiFiles.log(), ReadingLog.bookLine(key, book.pack.title, book.pack.author));
+        line.setMarks(BookPosition.marks(book.sizes));
+        weights = book.sizes;
+        known = new int[book.sizes.length];
+        Async.load(book::letters, this::weighed);
         takeKoreaderHighlights();
         exportHighlights();
         Lexicon.prepare(this);
@@ -290,6 +318,7 @@ public class BookActivity extends ReaderActivity implements ReaderMenu.Listener 
     /** The highlights are painted first; landing on one of them waits for the page script's answer. */
     private void laidOutAs(int count, int anchorPage) {
         pages = count;
+        known[chapter] = count;
         paintHighlights();
         if (focus < 0) arrive(anchorPage);
         focus = -1;
@@ -334,16 +363,65 @@ public class BookActivity extends ReaderActivity implements ReaderMenu.Listener 
     }
 
     private void show(int index) {
-        logReading();
+        speed = speed.read(logReading());
         page = index;
         kept.laidOut(index);
         web.evaluateJavascript("sumiGo(" + index + ")", null);
         BookPosition at = here();
-        double overall = BookPosition.overall(book.sizes, at);
+        overall = BookPosition.overall(book.sizes, at);
         store.savePosition(key, at.encode(), overall);
         line.setProgress(overall);
-        done.setText(Math.round(overall * 100) + " %");
-        left.setText("Chapitre : " + (pages - page - 1) + " p.");
+        showStatus();
+    }
+
+    /** The bar under the page: where the reader is, the time and the battery, what is left. */
+    private void showStatus() {
+        StatusBar.Figures figures = new StatusBar.Figures(overall, pagesNow(), chapter, page, speed.secondsPerPage());
+        done.setText(StatusBar.left(status, figures));
+        left.setText(StatusBar.right(status, figures));
+        Calendar now = Calendar.getInstance();
+        clock.setText(StatusBar.clock(now.get(Calendar.HOUR_OF_DAY), now.get(Calendar.MINUTE), battery()));
+    }
+
+    private BookPages pagesNow() {
+        return BookPages.of(weights, known);
+    }
+
+    /** The text of each chapter is counted: the pages of the book are guessed from it from now on. */
+    private void weighed(long[] letters) {
+        weights = letters;
+        showStatus();
+    }
+
+    /** The battery's charge, in percent; the last known charge, as Android keeps it, needs no permission. */
+    private int battery() {
+        Intent state = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+        return state == null ? 0 : state.getIntExtra(BatteryManager.EXTRA_LEVEL, 0) * 100
+                / Math.max(1, state.getIntExtra(BatteryManager.EXTRA_SCALE, 100));
+    }
+
+    /** A tap on the bar shows other figures, and the bar keeps them for the next books. */
+    private void nextStatus() {
+        status = StatusBar.next(status);
+        store.saveStatus(status);
+        if (book != null) showStatus();
+    }
+
+    @Override public void askPlace() {
+        menu.setVisibility(View.GONE);
+        BookDialogs.place(this, overall, pagesNow().total(), this::placeName,
+                (typed, slid) -> goToPlace(GoTo.where(typed, slid, book.sizes, pagesNow())));
+    }
+
+    /** "42 %  ·  Chapter's title". */
+    private String placeName(double fraction) {
+        int at = BookPosition.locate(book.sizes, fraction).chapter;
+        return Math.round(fraction * 100) + " %  \u00b7  " + TableOfContents.titleOf(book.toc, book.pack.spine, at);
+    }
+
+    private void goToPlace(BookPosition place) {
+        if (place == null) toast("Tapez un numéro de page ou un pourcentage");
+        else leaveFor(place);
     }
 
     @Override protected void next() {
@@ -386,6 +464,7 @@ public class BookActivity extends ReaderActivity implements ReaderMenu.Listener 
      */
     @Override public void apply(ReaderSettings chosen) {
         settings = chosen;
+        known = new int[known.length];
         store.save(chosen);
         String again = kept.reusable(chapter, page);
         if (again != null) reopenAt(again);
@@ -439,7 +518,7 @@ public class BookActivity extends ReaderActivity implements ReaderMenu.Listener 
 
     /** Named after the chapter and how far into the book it is. */
     private void addBookmark() {
-        String label = TableOfContents.titleOf(book.toc, book.pack.spine, chapter) + "  ·  " + done.getText();
+        String label = TableOfContents.titleOf(book.toc, book.pack.spine, chapter) + "  ·  " + Math.round(overall * 100) + " %";
         store.saveBookmarks(key, Bookmarks.add(store.bookmarks(key), new Bookmark(here(), label)));
         toast("Signet ajouté");
     }

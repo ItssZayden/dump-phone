@@ -43,6 +43,23 @@ public final class BookPosition {
         }
     }
 
+    /** More chapters than this make no marks: the line would be marks only. */
+    public static final int MOST_MARKS = 50;
+
+    /** Where each chapter after the first starts, as a share of the book, for the marks on the progress line. */
+    public static double[] marks(long[] sizes) {
+        long total = 0;
+        for (long s : sizes) total += s;
+        if (total == 0 || sizes.length - 1 > MOST_MARKS) return new double[0];
+        double[] marks = new double[sizes.length - 1];
+        long before = 0;
+        for (int i = 1; i < sizes.length; i++) {
+            before += sizes[i - 1];
+            marks[i - 1] = before / (double) total;
+        }
+        return marks;
+    }
+
     /** Share of the whole book read, chapters weighed by their size. */
     public static double overall(long[] sizes, BookPosition at) {
         long total = 0, before = 0;

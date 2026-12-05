@@ -9,6 +9,7 @@ import ch.dumbphone.core.reader.Highlights;
 import ch.dumbphone.core.reader.MangaMode;
 import ch.dumbphone.core.reader.PageCrop;
 import ch.dumbphone.core.reader.ReaderSettings;
+import ch.dumbphone.core.reader.StatusBar;
 import ch.dumbphone.core.shelf.Recent;
 import java.io.File;
 import java.util.List;
@@ -29,6 +30,15 @@ final class ReaderStore {
 
     void save(ReaderSettings settings) {
         prefs.edit().putString("settings", settings.encode()).apply();
+    }
+
+    /** What the bar under the page shows: see {@link StatusBar}. */
+    int status() {
+        return StatusBar.mode(prefs.getInt("status", 0));
+    }
+
+    void saveStatus(int mode) {
+        prefs.edit().putInt("status", mode).apply();
     }
 
     /** Null before the first reading. */

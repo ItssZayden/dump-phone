@@ -37,9 +37,9 @@ abstract class ReaderActivity extends ThemedActivity {
         return null;
     }
 
-    /** Time on the page that just ends goes to the reading log. */
-    protected void logReading() {
-        clock.stop(key, store.progress(key));
+    /** Time on the page that just ends goes to the reading log; returns its seconds, 0 for a glance. */
+    protected int logReading() {
+        return clock.stop(key, store.progress(key));
     }
 
     @Override protected void onShow() {

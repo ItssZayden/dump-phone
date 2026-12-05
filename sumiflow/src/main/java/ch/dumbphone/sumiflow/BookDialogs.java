@@ -5,6 +5,9 @@ import android.content.Context;
 import android.text.Html;
 import android.text.InputType;
 import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.SeekBar;
+import android.widget.TextView;
 import ch.dumbphone.ui.Palette;
 import ch.dumbphone.ui.Ui;
 
@@ -20,6 +23,19 @@ final class BookDialogs {
     interface Query {
         void typed(String words);
     }
+
+    /** What the reader calls a place of the book, from 0 to 1. */
+    interface Place {
+        String at(double fraction);
+    }
+
+    /** The text typed (maybe empty) and the place on the slider, from 0 to 1. */
+    interface Chosen {
+        void at(String typed, double slid);
+    }
+
+    /** Steps of the slider over the whole book. */
+    private static final int STEPS = 1000;
 
     private BookDialogs() {}
 
@@ -56,6 +72,55 @@ final class BookDialogs {
                 .setTitle(label)
                 .setPositiveButton("Y aller", (d, w) -> go.run())
                 .setNegativeButton("Supprimer", (d, w) -> delete.run());
+    }
+
+    /** « Aller à » : a slider over the whole book, which names the place it shows, or a page or share typed. */
+    static void place(Context context, double now, int pages, Place label, Chosen chosen) {
+        AlertDialog.Builder dialog = new AlertDialog.Builder(context, Palette.dialogTheme());
+        Context themed = dialog.getContext();
+        LinearLayout box = Ui.column(themed);
+        int pad = Ui.dp(themed, 20);
+        box.setPadding(pad, pad / 2, pad, 0);
+        TextView where = new TextView(themed);
+        where.setTextSize(16);
+        SeekBar slider = slider(themed, now, fraction -> where.setText(label.at(fraction)));
+        EditText field = new EditText(themed);
+        field.setSingleLine(true);
+        field.setHint("Page (1 à " + pages + ") ou 42 %");
+        box.addView(where, Ui.matchWidth());
+        box.addView(slider, Ui.matchWidth());
+        box.addView(field, Ui.matchWidth());
+        dialog.setTitle("Aller à")
+                .setView(box)
+                .setPositiveButton("Aller", (d, w) -> chosen.at(field.getText().toString(), share(slider)))
+                .setNegativeButton("Annuler", null)
+                .show();
+    }
+
+    private interface Moved {
+        void to(double fraction);
+    }
+
+    /** Set at {@code now}; each move, and the start, says where it is. */
+    private static SeekBar slider(Context context, double now, Moved moved) {
+        SeekBar slider = new SeekBar(context);
+        slider.setMax(STEPS);
+        slider.setProgress((int) Math.round(now * STEPS));
+        moved.to(share(slider));
+        slider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar bar, int value, boolean byUser) {
+                moved.to(share(bar));
+            }
+
+            @Override public void onStartTrackingTouch(SeekBar bar) {}
+
+            @Override public void onStopTrackingTouch(SeekBar bar) {}
+        });
+        return slider;
+    }
+
+    private static double share(SeekBar slider) {
+        return slider.getProgress() / (double) STEPS;
     }
 
     /** A note read over the page; « Aller à la note » leaves the page for it, and « Retour » comes back. */

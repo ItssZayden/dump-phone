@@ -214,5 +214,19 @@ Une étape à la fois. Après chaque étape : tests, vérification sur le télé
      française commence à 5 lettres (avant : 6). Pas fait : plus de pas d'interligne et de marges, graisse de la police
      (le navigateur d'Android 4.4 ne sait pas limiter l'étirement des espaces comme KOReader).
 
+7. **B et C : faits, pas commités (5 décembre 2026), vérifiés sur le téléphone avec Épictète.**
+   - B : « Aller à… » dans le menu (première ligne, entre Sommaire et Chercher) : un curseur sur tout le livre, qui
+     nomme le pourcentage et le chapitre, ou un champ « Page (1 à n) ou 42 % ». `GoTo.where` (core) choisit la place ;
+     le saut se défait avec Retour.
+   - C : barre sous la page, en trois parties : à gauche la place, au milieu l'heure et la batterie, à droite ce qui
+     reste. Un toucher sur la barre passe au mode suivant (gardé dans les réglages, clé `status`) : « 42 % » et
+     « Chapitre : n p. » ; « p. x / y » et le temps du chapitre ; « p. x / y » et le temps du livre. La barre de
+     progression a une marque au début de chaque chapitre (`BookPosition.marks`, pas de marque au-delà de 50 chapitres).
+   - Les pages du livre sont estimées (`BookPages`) : les chapitres déjà mis en page gardent leur vrai nombre de pages,
+     les autres sont estimés selon leur texte (`HtmlText.letters`, compté en arrière-plan à l'ouverture), à la moyenne
+     des chapitres vus. Le total change donc un peu au fil de la lecture ; il est remis à zéro quand la taille, les
+     marges, etc. changent. Le temps restant vient du temps moyen par page de ce livre dans `lecture.log`
+     (`ReadingSpeed`, 45 s par page avant toute lecture).
+
 Idées proposées en plus : recherche dans la bibliothèque, lecture à voix haute des phrases des leçons, rappel quand la série est en
 danger, export des statistiques, mode nuit automatique.
