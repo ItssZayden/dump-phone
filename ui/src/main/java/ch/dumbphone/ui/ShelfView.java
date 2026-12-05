@@ -8,7 +8,9 @@ import android.widget.TextView;
 import ch.dumbphone.core.shelf.Grouping;
 import ch.dumbphone.core.shelf.ShelfGroup;
 import ch.dumbphone.core.shelf.ShelfItem;
+import ch.dumbphone.core.shelf.ShelfState;
 import ch.dumbphone.core.shelf.Shelving;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -16,9 +18,9 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * A shelf filed so that a book is found without showing them all: the few being read on top (the last opened
- * as a large card), then the rest in folded groups, by state, author or collection (the choice is kept). A tap on a group
- * unfolds its books as short lines.
+ * A shelf filed so that a book is found without showing them all: folded groups, by state, author or collection
+ * (the choice is kept). A tap on a group unfolds its books, each as a card with how far it is. The group of
+ * books being read starts unfolded, the last opened first.
  */
 public final class ShelfView {
     /** What a shelf's owner does for it. */
@@ -29,7 +31,6 @@ public final class ShelfView {
         String note(ShelfItem item);
     }
 
-    private static final int ON_TOP = 3;
     /** The groups left unfolded, per shelf, so coming back from a book finds the list as it was. */
     private static final Map<String, Set<String>> UNFOLDED = new HashMap<>();
 
@@ -40,7 +41,7 @@ public final class ShelfView {
     private final SharedPreferences prefs;
     private LinearLayout groups;
     private List<ShelfItem> items;
-    private List<ShelfItem> top;
+    private List<String> recent;
 
     /** {@code name} tells the shelves apart: each keeps its own grouping and unfolded groups. */
     public ShelfView(Activity activity, LinearLayout content, String name, Host host) {
@@ -49,15 +50,13 @@ public final class ShelfView {
         this.name = name;
         this.host = host;
         this.prefs = activity.getSharedPreferences("shelves", Activity.MODE_PRIVATE);
-        if (!UNFOLDED.containsKey(name)) UNFOLDED.put(name, new HashSet<String>());
+        if (!UNFOLDED.containsKey(name)) UNFOLDED.put(name, new HashSet<>(Collections.singleton(ShelfState.READING.label)));
     }
 
     /** {@code recentKeys}: the books opened last, the latest first. */
     public void show(List<ShelfItem> shelf, List<String> recentKeys) {
         items = shelf;
-        top = Shelving.current(shelf, recentKeys, ON_TOP);
-        if (!top.isEmpty()) addTop();
-        content.addView(Ui.gap(activity, 18));
+        recent = recentKeys;
         addChooser();
     }
 
@@ -66,20 +65,6 @@ public final class ShelfView {
         String[] labels = new String[all.length];
         for (int i = 0; i < all.length; i++) labels[i] = all[i].label;
         return labels;
-    }
-
-    /** The book opened last as a large card, the others being read as short lines. */
-    private void addTop() {
-        content.addView(Ui.caption(activity, "En cours"));
-        addCard(top.get(0));
-        content.addView(Ui.gap(activity, 4));
-        for (ShelfItem item : top.subList(1, top.size())) content.addView(row(item, Grouping.STATE), Ui.matchWidth());
-    }
-
-    private void addCard(final ShelfItem item) {
-        content.addView(Ui.gap(activity, 8));
-        content.addView(ShelfCard.make(activity, item.author, item.title, item.progress, host.note(item),
-                Shelving.percent(item), v -> host.open(item)), Ui.matchWidth());
     }
 
     private void addChooser() {
@@ -104,7 +89,7 @@ public final class ShelfView {
 
     private void renderGroups() {
         groups.removeAllViews();
-        for (ShelfGroup group : Shelving.groups(items, grouping(), top)) addGroup(group);
+        for (ShelfGroup group : Shelving.groups(items, grouping(), recent)) addGroup(group);
     }
 
     private void addGroup(final ShelfGroup group) {
@@ -125,19 +110,15 @@ public final class ShelfView {
     }
 
     private void addRows(ShelfGroup group) {
-        for (ShelfItem item : group.items) groups.addView(row(item, grouping()), Ui.matchWidth());
+        for (ShelfItem item : group.items) {
+            groups.addView(Ui.gap(activity, 8));
+            groups.addView(card(item), Ui.matchWidth());
+        }
     }
 
-    /** A book as a short line: its title, then its author and how far it is. */
-    private View row(final ShelfItem item, Grouping by) {
-        LinearLayout row = Ui.column(activity);
-        int pad = Ui.dp(activity, 16);
-        row.setPadding(pad, Ui.dp(activity, 12), pad, Ui.dp(activity, 12));
-        row.setBackground(Ui.pressable(activity));
-        row.addView(Ui.text(activity, item.title, 17, Font.REGULAR, Palette.LABEL));
-        row.addView(Ui.gap(activity, 4));
-        row.addView(Ui.text(activity, Shelving.rowNote(item, host.note(item), by), 13, Font.REGULAR, Palette.SECONDARY));
-        row.setOnClickListener(v -> host.open(item));
-        return row;
+    /** A book as a card: its author, its title, how far it is, the owner's note and the percent read. */
+    private View card(final ShelfItem item) {
+        return ShelfCard.make(activity, item.author, item.title, item.progress, host.note(item),
+                Shelving.percent(item), v -> host.open(item));
     }
 }

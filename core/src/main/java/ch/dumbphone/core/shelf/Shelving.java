@@ -10,8 +10,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Files a shelf so that a book is found without showing them all: the few being read on top, the rest in
- * groups by state, author or collection.
+ * Files a shelf so that a book is found without showing them all: in groups by state, author or collection.
  */
 public final class Shelving {
     private static final String NO_AUTHOR = "Auteur inconnu";
@@ -21,12 +20,10 @@ public final class Shelving {
 
     private Shelving() {}
 
-    /** The books being read, those opened last first (then by title), {@code max} at most. */
-    public static List<ShelfItem> current(List<ShelfItem> items, List<String> recentKeys, int max) {
-        List<ShelfItem> reading = new ArrayList<>();
-        for (ShelfItem item : Sorted.copy(items, BY_TITLE)) addIf(reading, item, ShelfState.of(item.progress) == ShelfState.READING);
-        List<ShelfItem> latestFirst = Sorted.copy(reading, (a, b) -> rank(recentKeys, a) - rank(recentKeys, b));
-        return new ArrayList<>(latestFirst.subList(0, Math.min(max, latestFirst.size())));
+    private static List<ShelfItem> inOrder(List<ShelfItem> items, Grouping by, List<String> recentKeys) {
+        List<ShelfItem> byTitle = Sorted.copy(items, BY_TITLE);
+        if (by != Grouping.STATE) return byTitle;
+        return Sorted.copy(byTitle, (a, b) -> rank(recentKeys, a) - rank(recentKeys, b));
     }
 
     /** Where the book is among the recent ones; after them all when it is not. */
@@ -35,19 +32,14 @@ public final class Shelving {
         return at < 0 ? recentKeys.size() : at;
     }
 
-    private static void addIf(List<ShelfItem> list, ShelfItem item, boolean wanted) {
-        if (wanted) list.add(item);
-    }
-
     /**
-     * The shelf in groups, each sorted by title. By state, the books already shown on {@code top} are not
-     * listed again; by author or collection every book is there, so a group is whole.
+     * The shelf in groups. By state, each group holds the books opened last first ({@code recentKeys}, the
+     * latest first), then the others by title; by author or collection, every group is by title.
      */
-    public static List<ShelfGroup> groups(List<ShelfItem> items, Grouping by, List<ShelfItem> top) {
+    public static List<ShelfGroup> groups(List<ShelfItem> items, Grouping by, List<String> recentKeys) {
         Map<String, List<ShelfItem>> filed = new LinkedHashMap<>();
         Map<String, String> labels = new LinkedHashMap<>();
-        for (ShelfItem item : Sorted.copy(items, BY_TITLE)) {
-            if (by == Grouping.STATE && top.contains(item)) continue;
+        for (ShelfItem item : inOrder(items, by, recentKeys)) {
             String label = label(item, by);
             String sortKey = sortKey(item, by, label);
             if (!filed.containsKey(sortKey)) filed.put(sortKey, new ArrayList<ShelfItem>());
@@ -91,18 +83,5 @@ public final class Shelving {
 
     public static String percent(ShelfItem item) {
         return Math.round(item.progress * 100) + " %";
-    }
-
-    /**
-     * Under a book's title in a short line: its author (not under a group that already names it), how far
-     * it is, and the owner's note, those there are.
-     */
-    public static String rowNote(ShelfItem item, String note, Grouping by) {
-        StringBuilder line = new StringBuilder();
-        String author = by == Grouping.AUTHOR ? "" : item.author.trim();
-        for (String part : new String[] {author, percent(item), note}) {
-            if (!part.isEmpty()) line.append(line.length() > 0 ? "  ·  " : "").append(part);
-        }
-        return line.toString();
     }
 }

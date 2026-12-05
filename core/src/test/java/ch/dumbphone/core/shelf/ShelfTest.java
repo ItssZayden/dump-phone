@@ -28,7 +28,7 @@ public class ShelfTest {
         return keys;
     }
 
-    private static final List<ShelfItem> NONE = Collections.emptyList();
+    private static final List<String> NO_RECENT = Collections.emptyList();
 
     // --- state
 
@@ -40,41 +40,29 @@ public class ShelfTest {
         assertEquals(ShelfState.FINISHED, ShelfState.of(1.0));
     }
 
-    // --- what is being read, on top
-
-    @Test public void theBooksBeingReadComeFirstTheLastOpenedFirst() {
-        List<String> recent = Arrays.asList("git.pdf", "essais.epub", "chien.epub");
-        assertEquals(Arrays.asList("git.pdf", "chien.epub", "emile.epub"), keys(Shelving.current(ALL, recent, 3)));
-    }
-
-    @Test public void onlyTheFewLastOpenedAreOnTop() {
-        List<String> recent = Arrays.asList("emile.epub", "chien.epub", "git.pdf");
-        assertEquals(Arrays.asList("emile.epub", "chien.epub"), keys(Shelving.current(ALL, recent, 2)));
-    }
-
-    @Test public void aBookNeverOpenedHereButStartedElsewhereStillCounts() {
-        assertEquals(Arrays.asList("emile.epub", "chien.epub", "git.pdf"), keys(Shelving.current(ALL, Collections.<String>emptyList(), 3)));
-    }
-
     // --- groups
 
     @Test public void byStateTheGroupsGoFromReadingToFinishedWithoutEmptyOnes() {
         assertEquals(Arrays.asList(
                 "En cours [emile.epub, chien.epub, git.pdf]",
                 "Pas commencés [holmes.epub]",
-                "Terminés [essais.epub]"), labels(Shelving.groups(ALL, Grouping.STATE, NONE)));
+                "Terminés [essais.epub]"), labels(Shelving.groups(ALL, Grouping.STATE, NO_RECENT)));
         assertEquals(Collections.singletonList("Terminés [essais.epub]"),
-                labels(Shelving.groups(Collections.singletonList(ESSAIS), Grouping.STATE, NONE)));
+                labels(Shelving.groups(Collections.singletonList(ESSAIS), Grouping.STATE, NO_RECENT)));
     }
 
-    @Test public void byStateWhatIsOnTopIsNotListedAgain() {
+    @Test public void byStateTheBooksOpenedLastComeFirstInEachGroupThenByTitle() {
+        List<String> recent = Arrays.asList("git.pdf", "essais.epub", "chien.epub");
         assertEquals(Arrays.asList(
-                "En cours [git.pdf]",
+                "En cours [git.pdf, chien.epub, emile.epub]",
                 "Pas commencés [holmes.epub]",
-                "Terminés [essais.epub]"), labels(Shelving.groups(ALL, Grouping.STATE, Arrays.asList(EMILE, CHIEN))));
-        assertEquals(Arrays.asList(
-                "Pas commencés [holmes.epub]",
-                "Terminés [essais.epub]"), labels(Shelving.groups(ALL, Grouping.STATE, Arrays.asList(EMILE, CHIEN, GIT))));
+                "Terminés [essais.epub]"), labels(Shelving.groups(ALL, Grouping.STATE, recent)));
+    }
+
+    @Test public void byAuthorOrCollectionTheOrderIsByTitleWhateverWasOpened() {
+        List<String> recent = Arrays.asList("git.pdf", "holmes.epub", "chien.epub");
+        assertEquals("Arthur Conan Doyle [chien.epub, holmes.epub]",
+                labels(Shelving.groups(ALL, Grouping.AUTHOR, recent)).get(0));
     }
 
     @Test public void byAuthorCapitalsDoNotSplitAnAuthorAndTheUnknownComeLast() {
@@ -82,25 +70,25 @@ public class ShelfTest {
                 "Arthur Conan Doyle [chien.epub, holmes.epub]",
                 "Jean-Jacques Rousseau [emile.epub]",
                 "Michel de Montaigne [essais.epub]",
-                "Auteur inconnu [git.pdf]"), labels(Shelving.groups(ALL, Grouping.AUTHOR, Arrays.asList(EMILE, CHIEN))));
+                "Auteur inconnu [git.pdf]"), labels(Shelving.groups(ALL, Grouping.AUTHOR, NO_RECENT)));
     }
 
     @Test public void byCollectionTheFoldersAreInOrderAndLooseBooksComeLast() {
         assertEquals(Arrays.asList(
                 "Philosophie [emile.epub]",
                 "Policiers [chien.epub, holmes.epub]",
-                "Sans collection [essais.epub, git.pdf]"), labels(Shelving.groups(ALL, Grouping.COLLECTION, NONE)));
+                "Sans collection [essais.epub, git.pdf]"), labels(Shelving.groups(ALL, Grouping.COLLECTION, NO_RECENT)));
     }
 
     @Test public void titlesAreSortedWithoutMindingAccentsOrCapitals() {
         ShelfItem a = new ShelfItem("a", "étoile", "X", "", 0);
         ShelfItem b = new ShelfItem("b", "Zadig", "X", "", 0);
         ShelfItem c = new ShelfItem("c", "essais", "X", "", 0);
-        assertEquals(Collections.singletonList("X [c, a, b]"), labels(Shelving.groups(Arrays.asList(b, a, c), Grouping.AUTHOR, NONE)));
+        assertEquals(Collections.singletonList("X [c, a, b]"), labels(Shelving.groups(Arrays.asList(b, a, c), Grouping.AUTHOR, NO_RECENT)));
     }
 
     @Test public void theGroupLineSaysHowManyBooksItHolds() {
-        assertEquals("Policiers  ·  2", Shelving.groups(ALL, Grouping.COLLECTION, NONE).get(1).header());
+        assertEquals("Policiers  ·  2", Shelving.groups(ALL, Grouping.COLLECTION, NO_RECENT).get(1).header());
     }
 
     @Test public void theGroupingChoiceIsKeptAsTextAndReadBack() {
@@ -125,18 +113,8 @@ public class ShelfTest {
         assertEquals("Policiers / Doyle", Shelving.collection("/sdcard/Books", "/sdcard/Books/Policiers/Doyle/chien.epub"));
     }
 
-    // --- a book as a short line
-
-    @Test public void aShortLineSaysTheAuthorHowFarAndTheNote() {
+    @Test public void howFarABookIsIsSaidInPercent() {
         assertEquals("40 %", Shelving.percent(CHIEN));
-        assertEquals("Arthur Conan Doyle  ·  40 %", Shelving.rowNote(CHIEN, "", Grouping.STATE));
-        assertEquals("Arthur Conan Doyle  ·  40 %  ·  12 chapitres", Shelving.rowNote(CHIEN, "12 chapitres", Grouping.COLLECTION));
-        assertEquals("2 %", Shelving.rowNote(GIT, "", Grouping.STATE));
-        assertEquals("X  ·  50 %", Shelving.rowNote(new ShelfItem("x.epub", "T", "X", "", 0.5), "", Grouping.STATE));
-    }
-
-    @Test public void underItsAuthorABookDoesNotNameTheAuthorAgain() {
-        assertEquals("40 %  ·  12 chapitres", Shelving.rowNote(CHIEN, "12 chapitres", Grouping.AUTHOR));
-        assertEquals("40 %", Shelving.rowNote(CHIEN, "", Grouping.AUTHOR));
+        assertEquals("2 %", Shelving.percent(GIT));
     }
 }
