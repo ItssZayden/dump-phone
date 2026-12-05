@@ -39,4 +39,16 @@ public final class Session {
         if (all > due) text.append(due > 0 ? "  ·  " : "").append(all - due).append(all - due == 1 ? " nouvelle" : " nouvelles");
         return text.toString();
     }
+
+    /** How many cards a deck holds, in words. */
+    public static String count(int cards) {
+        if (cards == 0) return "Aucune carte";
+        return cards == 1 ? "1 carte" : cards + " cartes";
+    }
+
+    /** What deleting a deck takes away, to ask before. */
+    public static String deletion(String name, int cards) {
+        String deck = "« " + name + " »";
+        return cards == 0 ? deck + " sera effacé." : deck + " et " + count(cards).toLowerCase() + " seront effacés.";
+    }
 }

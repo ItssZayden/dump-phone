@@ -53,7 +53,7 @@ public class DeckActivity extends ThemedActivity {
         content.addView(Ui.gap(this, 10));
         content.addView(Ui.actionButton(this, "+  Ajouter une carte", v -> addCard()), Ui.matchWidth());
         content.addView(Ui.gap(this, 24));
-        content.addView(Ui.caption(this, cards.size() + " cartes"));
+        content.addView(Ui.caption(this, Session.count(cards.size())));
         for (int i = 0; i < cards.size(); i++) content.addView(row(i), Ui.matchWidth());
         content.addView(Ui.gap(this, 24));
         content.addView(Ui.actionButton(this, "Supprimer le paquet", v -> confirmDelete()), Ui.matchWidth());
@@ -145,7 +145,7 @@ public class DeckActivity extends ThemedActivity {
     private void confirmDelete() {
         new AlertDialog.Builder(this, Palette.dialogTheme())
                 .setTitle("Supprimer le paquet ?")
-                .setMessage("« " + LearnStore.name(deck) + " » et ses " + cards.size() + " cartes seront effacés.")
+                .setMessage(Session.deletion(LearnStore.name(deck), cards.size()))
                 .setPositiveButton("Supprimer", (d, w) -> deleteDeck())
                 .setNegativeButton("Annuler", null)
                 .show();

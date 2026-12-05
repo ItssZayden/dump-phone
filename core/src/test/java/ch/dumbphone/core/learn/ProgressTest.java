@@ -40,6 +40,16 @@ public class ProgressTest {
         assertEquals(0, good(LearnProgress.EMPTY, T, 1).streak(T));
     }
 
+    @Test public void aGoalLoweredUnderTheDaysCardsReachesTheDayAtOnce() {
+        LearnProgress p = LearnProgress.EMPTY;
+        for (int i = 0; i < 17; i++) p = p.answered(T, Grade.GOOD, 20);
+        assertFalse(p.lit(T));
+        assertTrue(p.goalChanged(T, 10).lit(T));
+        assertEquals(1, p.goalChanged(T, 10).streak(T));
+        assertFalse(p.goalChanged(T, 20).lit(T));
+        assertTrue(p.goalChanged(T, 17).lit(T));
+    }
+
     @Test public void aDayStaysReachedWhenTheGoalIsRaisedLater() {
         LearnProgress p = good(LearnProgress.EMPTY, T, 2).answered(T, Grade.GOOD, 50);
         assertTrue(p.lit(T));

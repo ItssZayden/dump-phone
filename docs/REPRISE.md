@@ -62,9 +62,12 @@ Le dernier commit (e6010c3, export des surlignages) n'est peut-être pas poussé
     `bash tools/mutation/prep.sh` (après chaque changement de core), puis par exemple
     `bash tools/mutation/run.sh dict:WordList.java learn:Lesson.java,Schedule.java`.
     Le journal complet est dans `$MUT_WORK/last.log`.
-- **Pas testé sur le téléphone** : dans Apprendre, créer ou supprimer un paquet, modifier une carte, changer
-  l'objectif, la série sur plusieurs jours et les gels, les cours d'anglais et d'espagnol ; dans Onde, ouvrir un
-  livre depuis une ligne courte de la bibliothèque et le classement par collection avec de vrais sous-dossiers.
+- **Tests sur le téléphone** : faits le 5 décembre 2026. Apprendre : cours d'anglais et d'espagnol, paquet
+  créé, carte modifiée, révision, paquet supprimé, objectif changé, gels sur deux jours manqués (avec un faux
+  `progres.tsv`). Onde : collections avec sous-dossier (copie de test, supprimée ensuite), livre ouvert depuis une
+  ligne courte. Deux défauts trouvés et corrigés : « 1 cartes » dans un paquet, et la flamme qui ne s'allumait pas
+  quand on baisse l'objectif sous les cartes du jour.
+  Pas testé : la vraie série sur plusieurs jours de calendrier (seulement simulée), un cours fini.
 - **Idées laissées** : champ de recherche dans la bibliothèque ; écoute des phrases (synthèse vocale, pas de
   voix roumaine sur Android 4.4) ; montrer aussi la série des cartes sur l'accueil.
 - **Fusion** : la branche n'est pas encore fusionnée dans `main`. Demande-moi avant.
@@ -157,4 +160,4 @@ Le dernier commit (e6010c3, export des surlignages) n'est peut-être pas poussé
 - Dans Git Bash, les heredocs perdent parfois les barres obliques inverses (backslashes) : pour du Java avec des expressions régulières ou des
   `\n`, utilise l'outil d'écriture de fichiers plutôt que `cat <<EOF`.
 
-Commence par les tests sur le téléphone (voir « Ce qui reste »), montre-moi le résultat, puis demande-moi la suite.
+Rien n'est en cours. Demande-moi la suite (par exemple une des « Idées laissées », ou la fusion de la PR).

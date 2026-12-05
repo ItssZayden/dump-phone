@@ -160,6 +160,18 @@ public class CardsTest {
         assertEquals("Vide", Session.waiting(Collections.<Card>emptyList(), states, TODAY));
     }
 
+    @Test public void aDeckSaysHowManyCardsItHoldsInTheRightNumber() {
+        assertEquals("Aucune carte", Session.count(0));
+        assertEquals("1 carte", Session.count(1));
+        assertEquals("2 cartes", Session.count(2));
+    }
+
+    @Test public void deletingADeckSaysWhatGoesWithIt() {
+        assertEquals("« Mots » sera effacé.", Session.deletion("Mots", 0));
+        assertEquals("« Mots » et 1 carte seront effacés.", Session.deletion("Mots", 1));
+        assertEquals("« Mots » et 12 cartes seront effacés.", Session.deletion("Mots", 12));
+    }
+
     @Test public void oneNewCardIsSaidInTheSingularAndNoNewCardIsNotSaid() {
         Map<String, CardState> states = new HashMap<>();
         for (String f : Arrays.asList("a", "b")) states.put(f, new CardState(3, 2.5, TODAY));

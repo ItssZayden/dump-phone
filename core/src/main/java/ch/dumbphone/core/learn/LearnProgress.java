@@ -44,6 +44,14 @@ public final class LearnProgress {
         return new LearnProgress(earned, Math.min(MOST_FREEZES, freezes + (freezeEarned ? 1 : 0)), counted, met, frozen);
     }
 
+    /** The daily goal became {@code goal} on {@code day}: the day is reached at once when its cards already make it. */
+    public LearnProgress goalChanged(long day, int goal) {
+        if (cards(day) < goal) return this;
+        Set<Long> met = new TreeSet<>(reached);
+        met.add(day);
+        return new LearnProgress(points, freezes, cards, met, frozen);
+    }
+
     /** Cards known on {@code day}. */
     public int cards(long day) {
         Integer count = cards.get(day);

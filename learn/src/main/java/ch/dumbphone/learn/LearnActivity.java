@@ -173,6 +173,7 @@ public class LearnActivity extends ThemedActivity {
 
     private void saveGoal(int cards) {
         LearnStore.saveGoal(cards);
+        LearnStore.saveProgress(LearnStore.progress().goalChanged(LearnStore.today(), cards));
         onShow();
     }
 
