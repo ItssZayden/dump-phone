@@ -273,6 +273,63 @@
     }
 
     // x and y are in the phone's pixels; the page is narrower in its own CSS pixels.
+    // The link under a tap, as {href, label, type, note}, or null. A note call is small: a tap close to it
+    // counts too. The note is the text of the element the link names, in this chapter or in another file.
+    var NEAR = [[0, 0], [-12, 0], [12, 0], [0, -12], [0, 12]];
+    window.sumiLinkAt = function (x, y, viewWidth) {
+        var scale = window.innerWidth / viewWidth;
+        for (var i = 0; i < NEAR.length; i++) {
+            var link = linkIn(document.elementFromPoint(x * scale + NEAR[i][0], y * scale + NEAR[i][1]));
+            if (link) return {href: link.getAttribute('href'), label: link.textContent, type: typeOf(link), note: noteOf(link)};
+        }
+        return null;
+    };
+
+    function linkIn(node) {
+        while (node && !(node.nodeType === 1 && node.nodeName.toLowerCase() === 'a' && node.getAttribute('href'))) {
+            node = node.parentNode;
+        }
+        return node;
+    }
+
+    function typeOf(link) {
+        return link.getAttributeNS('http://www.idpf.org/2007/ops', 'type') || link.getAttribute('epub:type') || '';
+    }
+
+    function noteOf(link) {
+        var hash = link.href.indexOf('#');
+        if (hash < 0) return '';
+        var file = link.href.substring(0, hash), here = window.location.href.split('#')[0];
+        var doc = file === here ? document : fetched(file);
+        var target = doc ? doc.getElementById(decodeURIComponent(link.href.substring(hash + 1))) : null;
+        return target ? blockOf(target).textContent : '';
+    }
+
+    // Another file of the book, read without showing it.
+    function fetched(file) {
+        try {
+            var request = new XMLHttpRequest();
+            request.open('GET', file, false);
+            request.send();
+            var doc = document.implementation.createHTMLDocument('');
+            doc.documentElement.innerHTML = request.responseText;
+            return doc;
+        } catch (e) {
+            return null;
+        }
+    }
+
+    // A note often names only its number ("<a id='n2'>2</a> The note…"): its whole paragraph is meant.
+    var INLINE = /^(a|span|sup|sub|em|i|b|strong|small)$/;
+    function blockOf(element) {
+        var block = element;
+        while (block.parentNode && block.parentNode.nodeType === 1 && block.parentNode.nodeName.toLowerCase() !== 'body'
+                && (INLINE.test(block.nodeName.toLowerCase()) || clean(block.textContent).length < 4)) {
+            block = block.parentNode;
+        }
+        return block;
+    }
+
     window.sumiPick = function (x, y, viewWidth) {
         var scale = window.innerWidth / viewWidth;
         var word = wordAt(x * scale, y * scale);

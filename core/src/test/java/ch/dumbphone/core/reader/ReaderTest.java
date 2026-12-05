@@ -94,6 +94,20 @@ public class ReaderTest {
         assertTrue(ReaderCss.of(s.withFont(ReaderFont.INTER), 0, 0, 0).contains("font-family: 'Inter'"));
     }
 
+    @Test public void textIsJustifiedOrSetLeftWithoutGaps() {
+        ReaderSettings justified = ReaderSettings.DEFAULT;
+        assertTrue(justified.justified);
+        assertEquals("Justifié", justified.alignmentLabel());
+        assertTrue(ReaderCss.of(justified, 0, 0, 0).contains("body p { text-align: justify; }"));
+        ReaderSettings left = justified.nextAlignment();
+        assertFalse(left.justified);
+        assertEquals("À gauche", left.alignmentLabel());
+        assertTrue(ReaderCss.of(left, 0, 0, 0).contains("html body, body p { text-align: left; }"));
+        assertEquals(left.encode(), ReaderSettings.decode(left.encode()).encode());
+        assertTrue(left.nextAlignment().justified);
+        assertFalse(left.withSize(1).nextSpacing().nextMargin().withFont(ReaderFont.INTER).justified);
+    }
+
     // --- taps
 
     @Test public void tapsOnTheSidesTurnPagesAndTheMiddleOpensTheMenu() {

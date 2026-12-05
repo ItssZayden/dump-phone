@@ -20,10 +20,12 @@ import android.widget.Toast;
 import ch.dumbphone.core.dict.Dictionaries;
 import ch.dumbphone.core.dict.DictionaryPage;
 import ch.dumbphone.core.launcher.Swipe;
+import ch.dumbphone.core.reader.BookLink;
 import ch.dumbphone.core.reader.BookPosition;
 import ch.dumbphone.core.reader.BookSearch;
 import ch.dumbphone.core.reader.Bookmark;
 import ch.dumbphone.core.reader.Bookmarks;
+import ch.dumbphone.core.reader.Footnote;
 import ch.dumbphone.core.reader.Highlight;
 import ch.dumbphone.core.reader.Highlights;
 import ch.dumbphone.core.reader.HighlightsExport;
@@ -35,6 +37,7 @@ import ch.dumbphone.core.reader.ReaderSettings;
 import ch.dumbphone.core.reader.ReadingLog;
 import ch.dumbphone.core.reader.TableOfContents;
 import ch.dumbphone.core.reader.TapZone;
+import ch.dumbphone.core.reader.Trail;
 import ch.dumbphone.core.reader.TocEntry;
 import ch.dumbphone.ui.Streams;
 import ch.dumbphone.ui.Async;
@@ -46,6 +49,7 @@ import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import org.json.JSONException;
 import org.json.JSONObject;
 
 /**
@@ -77,6 +81,8 @@ public class BookActivity extends ReaderActivity implements ReaderMenu.Listener 
     private int seekingNth;
     /** Which of the chapter's highlights to land on once it has been laid out, counting from 0; or -1. */
     private int focus = -1;
+    /** The places a jump left, for « Retour ». */
+    private final Trail trail = new Trail();
 
     public static void open(Context context, File epub) {
         context.startActivity(new Intent(context, BookActivity.class).putExtra(EXTRA_FILE, epub.getPath()));
@@ -197,7 +203,9 @@ public class BookActivity extends ReaderActivity implements ReaderMenu.Listener 
         web.addJavascriptInterface(new Pager(), "Sumi");
         GestureDetector detector = new GestureDetector(this, new GestureDetector.SimpleOnGestureListener() {
             @Override public boolean onSingleTapUp(MotionEvent e) {
-                controls.tap(TapZone.of(e.getX(), web.getWidth(), false));
+                TapZone zone = TapZone.of(e.getX(), web.getWidth(), false);
+                web.evaluateJavascript("sumiLinkAt(" + e.getX() + "," + e.getY() + "," + web.getWidth() + ")",
+                        found -> tapped(found, zone));
                 return true;
             }
 
@@ -206,6 +214,58 @@ public class BookActivity extends ReaderActivity implements ReaderMenu.Listener 
             }
         });
         web.setOnTouchListener((v, e) -> detector.onTouchEvent(e) || true);
+    }
+
+    /** A tap on a link follows it; anywhere else it turns the page or opens the menu. */
+    private void tapped(String found, TapZone zone) {
+        JSONObject link = linkOrNull(found);
+        if (link == null) controls.tap(zone); else follow(link);
+    }
+
+    private static JSONObject linkOrNull(String json) {
+        try {
+            return new JSONObject(json);
+        } catch (JSONException none) {
+            return null;
+        }
+    }
+
+    private void follow(JSONObject link) {
+        BookLink to = BookLink.of(book.pack.spine, chapter, link.optString("href"));
+        if (to == null) toast("Ce lien mène hors du livre"); else followIn(to, link);
+    }
+
+    /** A note call opens the note over the page, like KOReader; any other link leaves the page. */
+    private void followIn(BookLink to, JSONObject link) {
+        String note = Footnote.popup(link.optString("label"), link.optString("type"), link.optString("note"));
+        if (note.isEmpty()) jump(to); else BookDialogs.note(this, note, () -> jump(to));
+    }
+
+    private void jump(BookLink to) {
+        jump(to.chapter, to.anchor);
+    }
+
+    private void jump(int target, String anchor) {
+        leaveHere();
+        load(target, 0, anchor);
+    }
+
+    /** Before a jump: the page left is kept for « Retour ». */
+    private void leaveHere() {
+        if (trail.isEmpty()) toast("La touche Retour ramène ici");
+        trail.leave(here());
+    }
+
+    private void leaveFor(BookPosition at) {
+        leaveHere();
+        load(at.chapter, at.fraction);
+    }
+
+    /** False when no jump is left to undo. */
+    private boolean goBack() {
+        BookPosition at = trail.back();
+        if (at != null) load(at.chapter, at.fraction);
+        return at != null;
     }
 
     /** Called by the page script from the browser's own thread. */
@@ -315,6 +375,7 @@ public class BookActivity extends ReaderActivity implements ReaderMenu.Listener 
     }
 
     private void toggleMenu() {
+        menu.showBack(!trail.isEmpty());
         menu.setVisibility(menu.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE);
     }
 
@@ -336,6 +397,11 @@ public class BookActivity extends ReaderActivity implements ReaderMenu.Listener 
         load(chapter, Pages.fraction(page, pages), anchor);
     }
 
+    @Override public void back() {
+        menu.setVisibility(View.GONE);
+        goBack();
+    }
+
     @Override public void close() {
         finish();
     }
@@ -349,7 +415,7 @@ public class BookActivity extends ReaderActivity implements ReaderMenu.Listener 
 
     private void goTo(TocEntry entry) {
         int target = TableOfContents.chapterOf(entry, book.pack.spine);
-        if (target >= 0) load(target, 0, entry.anchor);
+        if (target >= 0) jump(target, entry.anchor);
     }
 
     @Override public void showBookmarks() {
@@ -367,7 +433,7 @@ public class BookActivity extends ReaderActivity implements ReaderMenu.Listener 
 
     private void openBookmark(List<Bookmark> marks, int index) {
         Bookmark mark = marks.get(index);
-        BookDialogs.bookmark(this, mark.label, () -> load(mark.at.chapter, mark.at.fraction),
+        BookDialogs.bookmark(this, mark.label, () -> leaveFor(mark.at),
                 () -> store.saveBookmarks(key, Bookmarks.remove(marks, index)));
     }
 
@@ -427,6 +493,7 @@ public class BookActivity extends ReaderActivity implements ReaderMenu.Listener 
 
     private void goToHighlight(List<Highlight> list, int index) {
         focus = Highlights.rankInChapter(list, index);
+        leaveHere();
         load(list.get(index).chapter, list.get(index).fraction);
     }
 
@@ -505,6 +572,7 @@ public class BookActivity extends ReaderActivity implements ReaderMenu.Listener 
     private void openFound(String words, Found place) {
         seeking = BookSearch.fold(words);
         seekingNth = place.nth;
+        leaveHere();
         load(place.chapter, place.fraction);
     }
 
@@ -513,7 +581,7 @@ public class BookActivity extends ReaderActivity implements ReaderMenu.Listener 
     }
 
     @Override public void onBackPressed() {
-        if (menu.getVisibility() == View.VISIBLE) menu.setVisibility(View.GONE); else super.onBackPressed();
+        if (menu.getVisibility() == View.VISIBLE) menu.setVisibility(View.GONE); else if (!goBack()) super.onBackPressed();
     }
 
     @Override protected void onDestroy() {

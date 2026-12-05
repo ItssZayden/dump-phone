@@ -86,8 +86,9 @@ public class ReaderEdgesTest {
 
     @Test public void eachSettingMustBeInItsRange() {
         String fallback = ReaderSettings.DEFAULT.encode();
-        assertEquals("NOTO_SERIF 0 0 0", ReaderSettings.decode("NOTO_SERIF 0 0 0").encode());
-        assertEquals("INTER 10 2 2", ReaderSettings.decode("INTER 10 2 2").encode());
+        assertEquals("NOTO_SERIF 0 0 0 1", ReaderSettings.decode("NOTO_SERIF 0 0 0").encode());
+        assertEquals("INTER 10 2 2 0", ReaderSettings.decode("INTER 10 2 2 0").encode());
+        assertEquals(fallback, ReaderSettings.decode("NOTO_SERIF 4 1 1 1 1").encode());
         assertEquals(fallback, ReaderSettings.decode("NOTO_SERIF 11 1 1").encode());
         assertEquals(fallback, ReaderSettings.decode("NOTO_SERIF -1 1 1").encode());
         assertEquals(fallback, ReaderSettings.decode("NOTO_SERIF 4 3 1").encode());

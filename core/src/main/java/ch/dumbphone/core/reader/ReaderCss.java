@@ -20,12 +20,17 @@ public final class ReaderCss {
                 + "body, body * { color: " + hex(text) + " !important; background-color: transparent !important;"
                 + family(s.font) + " }\n"
                 + "body p, body div, body li { line-height: " + ReaderSettings.SPACINGS[s.spacing] + " !important; }\n"
-                + "body p { text-align: justify; }\n"
+                + alignment(s)
                 + "a, a * { color: " + hex(accent) + " !important; text-decoration: none; }\n"
                 + "img, svg, image { max-width: 100% !important; max-height: 95vh !important; height: auto; }\n"
                 + "body span.sumi-mark { background-color: " + tint(accent, "0.3") + " !important; }\n"
                 + "body span.sumi-hl { background-color: " + tint(accent, "0.2") + " !important; }\n"
                 + "body span.sumi-pick { background-color: " + tint(accent, "0.5") + " !important; }\n";
+    }
+
+    /** Set left, the book's own justified text is set left too: many books justify their whole body. */
+    private static String alignment(ReaderSettings s) {
+        return s.justified ? "body p { text-align: justify; }\n" : "html body, body p { text-align: left; }\n";
     }
 
     /** The accent, see-through, behind words found by a search, highlighted, or being chosen. */

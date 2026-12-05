@@ -12,7 +12,7 @@ import ch.dumbphone.ui.Ui;
 
 /**
  * The panel a tap in the middle of the page opens: table of contents, bookmarks, highlights and search; text size,
- * line spacing, margins and font; the way back to the library.
+ * line spacing, margins, font and alignment; the way back to the page a jump left, and to the library.
  */
 final class ReaderMenu extends LinearLayout {
     interface Listener {
@@ -27,6 +27,9 @@ final class ReaderMenu extends LinearLayout {
         void showHighlights();
 
         void search();
+
+        /** Back to the page a jump left. */
+        void back();
     }
 
     private final Listener listener;
@@ -34,6 +37,8 @@ final class ReaderMenu extends LinearLayout {
     private final TextView spacing;
     private final TextView margins;
     private final TextView font;
+    private final TextView alignment;
+    private final TextView back;
 
     ReaderMenu(Context context, ReaderSettings start, Listener listener) {
         super(context);
@@ -58,9 +63,13 @@ final class ReaderMenu extends LinearLayout {
         spacing = button("", v -> apply(settings.nextSpacing()));
         margins = button("", v -> apply(settings.nextMargin()));
         font = button("", v -> apply(settings.withFont(settings.font.next())));
+        alignment = button("", v -> apply(settings.nextAlignment()));
         addView(spacing, Ui.matchWidth());
         addView(margins, Ui.matchWidth());
         addView(font, Ui.matchWidth());
+        addView(alignment, Ui.matchWidth());
+        back = button("‹  Retour à la page quittée", v -> listener.back());
+        addView(back, Ui.matchWidth());
         addView(button("‹  Bibliothèque", v -> listener.close()), Ui.matchWidth());
         showLabels();
     }
@@ -82,9 +91,15 @@ final class ReaderMenu extends LinearLayout {
         listener.apply(next);
     }
 
+    /** « Retour » shows only once a jump has left a page. */
+    void showBack(boolean shown) {
+        back.setVisibility(shown ? VISIBLE : GONE);
+    }
+
     private void showLabels() {
         spacing.setText("Interligne : " + settings.spacingLabel());
         margins.setText("Marges : " + settings.marginLabel());
         font.setText("Police : " + settings.font.label);
+        alignment.setText("Alignement : " + settings.alignmentLabel());
     }
 }

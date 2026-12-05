@@ -58,6 +58,16 @@ final class BookDialogs {
                 .setNegativeButton("Supprimer", (d, w) -> delete.run());
     }
 
+    /** A note read over the page; « Aller à la note » leaves the page for it, and « Retour » comes back. */
+    static void note(Context context, String text, Runnable go) {
+        new AlertDialog.Builder(context, Palette.dialogTheme())
+                .setTitle("Note")
+                .setMessage(text)
+                .setPositiveButton("Fermer", null)
+                .setNeutralButton("Aller à la note", (d, w) -> go.run())
+                .show();
+    }
+
     /** What to do with the words just chosen: highlight them, with or without a note. */
     static void chosenWords(Context context, String words, Runnable mark, Runnable note) {
         new AlertDialog.Builder(context, Palette.dialogTheme())
