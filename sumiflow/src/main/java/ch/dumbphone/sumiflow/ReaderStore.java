@@ -60,6 +60,15 @@ final class ReaderStore {
         prefs.edit().putInt("menutab:" + key, tab).apply();
     }
 
+    /** The bottom menu's tab used last, for this book. */
+    int configTab(String key) {
+        return prefs.getInt("configtab:" + key, 0);
+    }
+
+    void saveConfigTab(String key, int tab) {
+        prefs.edit().putInt("configtab:" + key, tab).apply();
+    }
+
     /** KOReader's « Activation du menu »: with a tap, a swipe down, or both (the default). */
     MenuActivation menuActivation() {
         return MenuActivation.of(prefs.getBoolean("menu-tap", true), prefs.getBoolean("menu-swipe", true));

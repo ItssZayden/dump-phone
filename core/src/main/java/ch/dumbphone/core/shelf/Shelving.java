@@ -33,6 +33,30 @@ public final class Shelving {
     }
 
     /**
+     * The books whose title or author holds {@code query}, in the shelf's order; case, accents and the two
+     * apostrophes (' and ’) do not count. An empty query finds nothing: the shelf shows its groups instead.
+     */
+    public static List<ShelfItem> search(List<ShelfItem> items, String query) {
+        String wanted = searchable(query.trim());
+        List<ShelfItem> found = new ArrayList<>();
+        if (wanted.isEmpty()) return found;
+        for (ShelfItem item : items) {
+            if (searchable(item.title + "\n" + item.author).contains(wanted)) found.add(item);
+        }
+        return found;
+    }
+
+    /** What the search found: "Aucun livre trouvé", "1 livre trouvé", "N livres trouvés". */
+    public static String foundLabel(int count) {
+        if (count == 0) return "Aucun livre trouvé";
+        return count + (count == 1 ? " livre trouvé" : " livres trouvés");
+    }
+
+    private static String searchable(String text) {
+        return BookSearch.fold(text).replace('’', '\'');
+    }
+
+    /**
      * The shelf in groups. By state, each group holds the books opened last first ({@code recentKeys}, the
      * latest first), then the others by title; by author or collection, every group is by title.
      */

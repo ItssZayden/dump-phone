@@ -100,6 +100,10 @@ public final class ReaderSettings {
         return labels;
     }
 
+    public static String[] sizeLabels() {
+        return pixels(SIZES);
+    }
+
     public static String[] marginLabels() {
         return pixels(MARGINS);
     }

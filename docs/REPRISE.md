@@ -268,5 +268,37 @@ Une étape à la fois. Après chaque étape : tests, vérification sur le télé
    - Traduction : le dictionnaire « French-English Wiktionary » est déjà dans `Dictionnaires` ; ses traductions sont dans
      la fenêtre de définition, sans réseau. Pas de service de traduction en ligne.
 
-Idées proposées en plus : recherche dans la bibliothèque, lecture à voix haute des phrases des leçons, rappel quand la série est en
-danger, export des statistiques, mode nuit automatique.
+10. **Menu du haut comme celui de KOReader : fait, commité (`0135c34`), vérifié sur le téléphone avec L'Île au trésor.**
+   - Core `menu` : `TouchMenu` (onglets, pages de 10 entrées au plus qui tournent en boucle, sous-menus, « haut » qui
+     revient à la page de l'entrée quittée, gestes), `MenuItem` (texte relu à chaque dessin, case, rond, grisé, trait,
+     appui long), `MenuZone` (zones de KOReader : huitième du haut, milieu jusqu'au cinquième, coin du signet ; onglet
+     selon le tiers touché), `MenuActivation` (toucher, balayage, jamais aucun), `SvgPath` (formes des icônes).
+   - SumiFlow : `BookMenu` (entrées et noms français de KOReader, dans son ordre), `TopMenu` (dessin), `KoIcons`
+     (icônes mdlight de KOReader dessinées depuis leurs SVG). L'onglet utilisé est gardé par livre (`menutab:`).
+   - Android 4.4 n'affiche ni « ▸ » ni « ⌁ » : la flèche est dessinée, l'heure s'écrit « 22:15 · 100% ».
+   - Pas possible : carte du livre, réglages fins de style, plugins, historique, aide ; le signe exact de la batterie
+     (police spéciale). La rotation refait l'écran : le menu se ferme et Retourner / Avancer s'oublient.
+
+11. **Menu du bas de KOReader, recherche, nuit automatique : faits, pas commités (5 décembre 2026), vérifiés sur le
+    téléphone avec L'Île au trésor.**
+   - Core `menu/ConfigMenu` : onglets d'options, chaque option une rangée de boutons (« toggle ») ou une barre de pas
+     avec « − » et « + » (« buttonprogress ») ; un appui long dit la valeur actuelle et celle par défaut.
+     `MenuZone` : zone CONFIG (huitième du bas, milieu jusqu'au cinquième du bas) et balayage vers le haut depuis
+     le bas (`ofSwipe`).
+   - SumiFlow : `BottomMenu` (dessin), `MenuLayer` (les deux menus ensemble, comme KOReader : un toucher dans le
+     haut ou le bas les ouvre tous les deux ; un toucher ailleurs les ferme), `TabBar` (trait épais ouvert sur
+     l'onglet). Onglets : Pivoter, Marges G/D et Haut/Bas, Interligne, Taille et Épaisseur de la police. L'onglet est
+     gardé par livre (`configtab:`).
+   - Bibliothèque : champ « Chercher un titre ou un auteur » (`Shelving.search` : sans casse, sans accents, les deux
+     apostrophes égales).
+   - Nuit automatique : `Comfort.autoNight` (premier nombre gardé : 1 nuit, 2 auto), `Comfort.at(heure)` = nuit de
+     21 h à 7 h. Case « Mode nuit automatique (21 h à 7 h) » dans l'onglet Réglages ; le bouton Nuit du menu SumiFlow
+     passe non → oui → auto. La couleur est revue à chaque page et au retour dans l'app.
+   - Pas possible dans le menu du bas : deux colonnes, défilement continu, mode de rendu, DPI, espacement des mots,
+     contraste et gamma, hinting et crénage, onglet Réglages du document, marges haut et bas séparées (un seul
+     réglage dans SumiFlow).
+   - Pas faits : rappel de la série en danger et export des statistiques. Ils sont dans le module `learn`, où une
+     autre session travaille encore (`PronunciationTest` rouge, pas suivi) : à faire quand elle a fini.
+
+Idées encore ouvertes : lecture à voix haute des phrases des leçons, rappel quand la série est en danger, export des
+statistiques.

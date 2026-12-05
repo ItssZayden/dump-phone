@@ -117,4 +117,29 @@ public class ShelfTest {
         assertEquals("40 %", Shelving.percent(CHIEN));
         assertEquals("2 %", Shelving.percent(GIT));
     }
+
+    // --- search
+
+    @Test public void aSearchFindsTitlesAndAuthorsWithoutCaseOrAccentsInShelfOrder() {
+        assertEquals(Arrays.asList("chien.epub", "holmes.epub"), keys(Shelving.search(ALL, "CONAN")));
+        assertEquals(Arrays.asList("emile.epub"), keys(Shelving.search(ALL, "emile")));
+        assertEquals(Arrays.asList("git.pdf"), keys(Shelving.search(ALL, " git ")));
+        assertEquals(Arrays.asList("holmes.epub"), keys(Shelving.search(ALL, "aventures de sher")));
+    }
+
+    @Test public void aSearchTakesBothApostrophesAsOne() {
+        ShelfItem ile = new ShelfItem("ile.epub", "L’Île au trésor", "Robert Louis Stevenson", "", 0.08);
+        assertEquals(Arrays.asList("ile.epub"), keys(Shelving.search(Arrays.asList(CHIEN, ile), "l'ile")));
+    }
+
+    @Test public void anEmptySearchFindsNothingAndAWordFoundNowhereNeither() {
+        assertEquals(0, Shelving.search(ALL, "  ").size());
+        assertEquals(0, Shelving.search(ALL, "zola").size());
+    }
+
+    @Test public void theSearchTellsHowManyBooksItFound() {
+        assertEquals("Aucun livre trouvé", Shelving.foundLabel(0));
+        assertEquals("1 livre trouvé", Shelving.foundLabel(1));
+        assertEquals("2 livres trouvés", Shelving.foundLabel(2));
+    }
 }

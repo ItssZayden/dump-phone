@@ -3,6 +3,9 @@ package ch.dumbphone.ui;
 import android.app.Activity;
 import android.content.SharedPreferences;
 import android.view.View;
+import android.text.Editable;
+import android.text.TextWatcher;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import ch.dumbphone.core.shelf.Grouping;
@@ -20,7 +23,8 @@ import java.util.Set;
 /**
  * A shelf filed so that a book is found without showing them all: folded groups, by state, author or collection
  * (the choice is kept). A tap on a group unfolds its books, each as a card with how far it is. The group of
- * books being read starts unfolded, the last opened first.
+ * books being read starts unfolded, the last opened first. A field on top finds a book by its title or author:
+ * while it holds text, the books found replace the groups.
  */
 public final class ShelfView {
     /** What a shelf's owner does for it. */
@@ -42,6 +46,8 @@ public final class ShelfView {
     private LinearLayout groups;
     private List<ShelfItem> items;
     private List<String> recent;
+    /** What the search field holds; kept per shelf, as the unfolded groups. */
+    private static final Map<String, String> QUERIES = new HashMap<>();
 
     /** {@code name} tells the shelves apart: each keeps its own grouping and unfolded groups. */
     public ShelfView(Activity activity, LinearLayout content, String name, Host host) {
@@ -68,6 +74,8 @@ public final class ShelfView {
     }
 
     private void addChooser() {
+        content.addView(searchField(), Ui.matchWidth());
+        content.addView(Ui.gap(activity, 10));
         final Tabs[] chooser = new Tabs[1];
         chooser[0] = Tabs.of(activity, () -> regroup(Grouping.values()[chooser[0].selected()]), labels());
         chooser[0].select(grouping().ordinal());
@@ -87,9 +95,47 @@ public final class ShelfView {
         renderGroups();
     }
 
+    private EditText searchField() {
+        EditText field = new EditText(activity);
+        field.setHint("Chercher un titre ou un auteur");
+        field.setSingleLine(true);
+        field.setTextColor(Palette.LABEL);
+        field.setHintTextColor(Palette.SECONDARY);
+        field.setText(query());
+        field.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence text, int start, int count, int after) {}
+
+            @Override public void onTextChanged(CharSequence text, int start, int before, int count) {}
+
+            @Override public void afterTextChanged(Editable typed) {
+                QUERIES.put(name, typed.toString());
+                renderGroups();
+            }
+        });
+        return field;
+    }
+
+    private String query() {
+        String query = QUERIES.get(name);
+        return query == null ? "" : query;
+    }
+
     private void renderGroups() {
         groups.removeAllViews();
-        for (ShelfGroup group : Shelving.groups(items, grouping(), recent)) addGroup(group);
+        if (query().trim().isEmpty()) {
+            for (ShelfGroup group : Shelving.groups(items, grouping(), recent)) addGroup(group);
+        } else {
+            showFound(Shelving.search(items, query()));
+        }
+    }
+
+    /** The books found, all as cards, under how many there are. */
+    private void showFound(List<ShelfItem> found) {
+        groups.addView(Ui.text(activity, Shelving.foundLabel(found.size()), 15, Font.REGULAR, Palette.SECONDARY), Ui.matchWidth());
+        for (ShelfItem item : found) {
+            groups.addView(Ui.gap(activity, 8));
+            groups.addView(card(item), Ui.matchWidth());
+        }
     }
 
     private void addGroup(final ShelfGroup group) {

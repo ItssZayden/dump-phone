@@ -3,6 +3,7 @@ package ch.dumbphone.sumiflow;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.ColorFilter;
+import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.PixelFormat;
@@ -77,6 +78,37 @@ final class KoIcons {
         ICONS.put("appbar.filebrowser", new Icon(0, 0, 48, rect(12, 7, 24, 34, 0.98f), line("M 12,24 H 36"),
                 line("m 21,29 h 6"), line("m 21,11 h 6")));
         ICONS.put("appbar.menu", new Icon(4, 2, 40, line("M 8,11 H 40"), line("M 8,23 H 40"), line("M 8,34 H 40")));
+        // The bottom menu's tabs.
+        ICONS.put("appbar.rotation", new Icon(0, 0, 48, line("m 39,20 1.485714,-1e-6 C 41.87863,19.999998 43,21.155335 "
+                + "43,22.590438 V 24 m 0,3 v 6 m 0,3 v 1.409562 C 43,38.844666 41.87863,40 40.485714,40 H 39 m -3,0 h -5 "
+                + "m -3,0 H 22 M 25,20.000006 28,20 m 3,0 h 5"), rect(6, 10, 19, 30, 2.57f),
+                moved(thin("m 26.343863,5.1077763 c 6.403668,0.3263125 9.324525,2.1415081 11.18675,6.5671527"),
+                        1, 2.3668145f, 0.61145338f),
+                moved(thin("m 32.850146,10.883255 4.82549,1.035239 1.038824,-4.8422044"), 1, 2.3668145f, 0.61145338f),
+                moved(thin("m 30.427529,2.3363607 -4.083666,2.7714156 2.781015,4.09781"), 1, 2.3668145f, 0.61145338f)));
+        ICONS.put("appbar.crop", new Icon(0, 0, 48,
+                line("M 43,35 H 19.878049 C 16.06761,35 13,31.93239 13,28.121953 V 4.9999999"),
+                line("m 5,13 h 8.333333 M 18,13 28.195641,13 c 3.810439,0 6.905789,3.067711 6.878049,6.878049 L 35,30 "
+                        + "m 0,4.333333 V 43")));
+        ICONS.put("appbar.pageview", new Icon(0, 0, 48, rect(11, 6, 26, 36, 3.09f), line("M 15,11 H 33"),
+                line("M 15,15 H 33"), line("M 15,19 H 26"), line("M 15,27 H 33"), line("M 15,31 H 33"),
+                line("M 15,35 H 26.127273")));
+        ICONS.put("appbar.textsize", new Icon(0, 0, 48, fill("M 17.177734,8.0117188 3.1660156,42 H 5 L 18.666016,"
+                + "9.3339844 28.988281,33.849609 29.943359,31.583984 20.166016,8.0117188 Z"),
+                line("M 9,30.666666 H 28.101993"),
+                fill("M 35.276693,23.666667 27.557291,42 h 1.946615 L 36.5,25.384766 43.496093,42 h 1.946613 "
+                        + "l -7.7194,-18.333333 z"),
+                line("M 31.333333,35 H 41.5")));
+        float c = 0.94893046f;
+        float t = 1.2256689f;
+        ICONS.put("appbar.contrast", new Icon(0, 0, 48, circle(24, 24, 18),
+                moved(thin("M 34.647367,34.647367 A 15.057651,15.057651 0 0 1 19.263695,38.293364 15.057651,15.057651 "
+                        + "0 0 1 9.1013336,26.182334 15.057651,15.057651 0 0 1 15.363286,11.665495 Z"), c, t, t),
+                moved(thin("M 17.725455,14.967274 8.9454555,23.747273"), c, t, t),
+                moved(thin("M 21.489092,18.73091 9.965965,30.254037"), c, t, t),
+                moved(thin("M 25.252728,22.494546 13.224147,34.52313"), c, t, t),
+                moved(thin("M 28.640001,26.634546 17.364146,37.910402"), c, t, t),
+                moved(thin("m 32.027273,31.527274 -7.888581,7.51222"), c, t, t)));
         // KOReader's « ▸ » after the text of an entry that opens a sub-menu: a small full triangle.
         ICONS.put("sub", new Icon(0, 0, 48, fill("M 18,14 L 34,24 18,34 Z")));
         ICONS.put("dogear", new Icon(0, 0, 48, fill("M 0,0 H 48 V 48 Z")));
@@ -100,6 +132,15 @@ final class KoIcons {
 
     private static Shape fill(String data) {
         return new Shape(path(data), 0, true);
+    }
+
+    /** A shape scaled by {@code scale}, then moved: an SVG group's "transform". */
+    private static Shape moved(Shape shape, float scale, float dx, float dy) {
+        Matrix m = new Matrix();
+        m.setScale(scale, scale);
+        m.postTranslate(dx, dy);
+        shape.path.transform(m);
+        return shape;
     }
 
     private static Shape rect(float x, float y, float w, float h, float round) {

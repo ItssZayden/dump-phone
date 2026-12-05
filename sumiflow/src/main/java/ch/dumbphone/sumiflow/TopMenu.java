@@ -7,12 +7,9 @@ import android.graphics.Paint;
 import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.text.TextUtils;
-import android.view.GestureDetector;
 import android.view.Gravity;
 import android.view.KeyEvent;
-import android.view.MotionEvent;
 import android.view.View;
-import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import ch.dumbphone.core.launcher.Swipe;
@@ -28,12 +25,12 @@ import java.util.Map;
 /**
  * KOReader's top menu, drawn: the tab icons with a thick line under them, broken under the open tab; the entries of
  * the page, with their marks and grey lines; at the foot, the arrow up, « ◂ Page 1 de 2 ▸ » and the time with the
- * battery. It covers the whole screen: a tap outside the menu closes it, as do a swipe up and « up » at the top.
+ * battery. A swipe up on it closes it, as does « up » at the top; {@link MenuLayer} closes it for a tap outside.
  */
-final class TopMenu extends FrameLayout {
+final class TopMenu extends LinearLayout {
     interface Listener {
-        /** The menu closed; {@code tab} is the tab to remember. */
-        void closed(int tab);
+        /** The menu asks to close: an entry acted, or « up » at the top, or a swipe up. */
+        void closed();
 
         /** "21:45 · 87%". */
         String clock();
@@ -72,22 +69,13 @@ final class TopMenu extends FrameLayout {
     private final TouchMenu menu;
     private Colours colours;
     private final Listener listener;
-    private final LinearLayout panel;
-    private final GestureDetector flings;
 
     TopMenu(Context context, TouchMenu menu, Listener listener) {
         super(context);
         this.menu = menu;
         this.listener = listener;
-        panel = Ui.column(context);
-        panel.setClickable(true); // a tap on the menu itself, between entries, does not close it
-        addView(panel, new LayoutParams(-1, -2, Gravity.TOP));
-        setOnClickListener(v -> close());
-        flings = new GestureDetector(context, new GestureDetector.SimpleOnGestureListener() {
-            @Override public boolean onFling(MotionEvent a, MotionEvent b, float vx, float vy) {
-                return a != null && swiped(Swipe.of(b.getX() - a.getX(), b.getY() - a.getY(), vx, vy));
-            }
-        });
+        setOrientation(VERTICAL);
+        setClickable(true); // a tap on the menu itself, between entries, does not close it
         render();
     }
 
@@ -96,18 +84,8 @@ final class TopMenu extends FrameLayout {
         return (heightPx - Ui.dp(context, FRAME_DP)) / (Ui.dp(context, ITEM_DP) + 1);
     }
 
-    /** A swipe also ends with the finger up: that "up" must not tap the entry under it. */
-    @Override public boolean dispatchTouchEvent(MotionEvent event) {
-        boolean swipe = flings.onTouchEvent(event);
-        if (swipe && event.getActionMasked() == MotionEvent.ACTION_UP) {
-            event.setAction(MotionEvent.ACTION_CANCEL);
-            super.dispatchTouchEvent(event);
-            return true;
-        }
-        return super.dispatchTouchEvent(event);
-    }
-
-    private boolean swiped(Swipe swipe) {
+    /** Left and right turn the pages, down goes up a level, up closes. */
+    boolean swiped(Swipe swipe) {
         if (swipe == Swipe.NONE) return false;
         after(menu.swipe(swipe));
         return true;
@@ -123,28 +101,33 @@ final class TopMenu extends FrameLayout {
     }
 
     void close() {
-        listener.closed(menu.remembered());
+        listener.closed();
+    }
+
+    /** The tab to remember. */
+    int remembered() {
+        return menu.remembered();
     }
 
     /** Draws the menu again, as KOReader does after each tap: texts and marks may have changed. */
     void render() {
         colours = listener.colours();
-        panel.setBackgroundColor(colours.background);
-        panel.removeAllViews();
-        panel.addView(tabs(), Ui.matchWidth());
+        setBackgroundColor(colours.background);
+        removeAllViews();
+        addView(tabs(), Ui.matchWidth());
         List<MenuItem> items = menu.items();
         for (int i = 0; i < items.size(); i++) {
-            panel.addView(row(items.get(i), i), new LinearLayout.LayoutParams(-1, Ui.dp(getContext(), ITEM_DP)));
-            if (i < items.size() - 1) panel.addView(split(items.get(i).separated()));
+            addView(row(items.get(i), i), new LinearLayout.LayoutParams(-1, Ui.dp(getContext(), ITEM_DP)));
+            if (i < items.size() - 1) addView(split(items.get(i).separated()));
         }
-        panel.addView(foot(), Ui.matchWidth());
+        addView(foot(), Ui.matchWidth());
         View border = new View(getContext());
         border.setBackgroundColor(colours.text);
-        panel.addView(border, new LinearLayout.LayoutParams(-1, Ui.dp(getContext(), 1.5f)));
+        addView(border, new LinearLayout.LayoutParams(-1, Ui.dp(getContext(), 1.5f)));
     }
 
     private View tabs() {
-        TabBar bar = new TabBar(getContext(), menu.tab(), colours.text);
+        TabBar bar = new TabBar(getContext(), menu.tab(), colours.text, false);
         int pad = Ui.dp(getContext(), 5);
         bar.setPadding(0, pad, 0, pad);
         for (int i = 0; i < menu.tabCount(); i++) {
@@ -198,7 +181,12 @@ final class TopMenu extends FrameLayout {
     }
 
     private void info(String text) {
-        AlertDialog shown = new AlertDialog.Builder(getContext(), Palette.dialogTheme()).setMessage(text).show();
+        info(getContext(), text);
+    }
+
+    /** A box with a text, closed by a tap outside: KOReader's long press. */
+    static void info(Context context, String text) {
+        AlertDialog shown = new AlertDialog.Builder(context, Palette.dialogTheme()).setMessage(text).show();
         shown.setCanceledOnTouchOutside(true);
     }
 
@@ -275,9 +263,13 @@ final class TopMenu extends FrameLayout {
         return forward != null;
     }
 
-    /** In the phone's own font, as KOReader uses its own for the menu. */
     private TextView text(String value, float size, int colour) {
-        TextView text = Ui.text(getContext(), value, size, Font.REGULAR, colour);
+        return label(getContext(), value, size, colour);
+    }
+
+    /** In the phone's own font, as KOReader uses its own for the menus. */
+    static TextView label(Context context, String value, float size, int colour) {
+        TextView text = Ui.text(context, value, size, Font.REGULAR, colour);
         text.setTypeface(Typeface.DEFAULT);
         return text;
     }
@@ -300,33 +292,5 @@ final class TopMenu extends FrameLayout {
         icon.setEnabled(enabled);
         icon.setOnClickListener(action);
         return icon;
-    }
-
-    /** The row of tab icons, with KOReader's line: thick under the row, open under the tab shown, with its sides. */
-    private static final class TabBar extends LinearLayout {
-        private final int open;
-        private final Paint line = new Paint();
-
-        TabBar(Context context, int open, int colour) {
-            super(context);
-            this.open = open;
-            setWillNotDraw(false);
-            line.setColor(colour);
-            line.setStrokeWidth(Ui.dp(context, 2));
-        }
-
-        @Override protected void dispatchDraw(Canvas canvas) {
-            super.dispatchDraw(canvas);
-            View tab = getChildAt(open);
-            if (tab == null) return;
-            float bottom = getHeight() - line.getStrokeWidth() / 2;
-            float inset = tab.getWidth() * 0.1f;
-            float left = tab.getLeft() + inset;
-            float right = tab.getRight() - inset;
-            canvas.drawLine(0, bottom, left, bottom, line);
-            canvas.drawLine(right, bottom, getWidth(), bottom, line);
-            canvas.drawLine(left, tab.getTop(), left, bottom, line);
-            canvas.drawLine(right, tab.getTop(), right, bottom, line);
-        }
     }
 }

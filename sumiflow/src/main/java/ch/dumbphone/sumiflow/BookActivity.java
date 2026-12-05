@@ -28,6 +28,7 @@ import ch.dumbphone.core.dict.DictionaryPage;
 import ch.dumbphone.core.Durations;
 import ch.dumbphone.core.launcher.Swipe;
 import ch.dumbphone.core.menu.MenuActivation;
+import ch.dumbphone.core.menu.ConfigMenu;
 import ch.dumbphone.core.menu.MenuZone;
 import ch.dumbphone.core.menu.TouchMenu;
 import ch.dumbphone.core.reader.BookLink;
@@ -103,7 +104,9 @@ public class BookActivity extends ReaderActivity implements ReaderMenu.Listener,
     /** The whole screen, to lay KOReader's top menu over the page. */
     private FrameLayout root;
     /** KOReader's top menu while it is open, else null. */
+    private MenuLayer layer;
     private TopMenu topMenu;
+    private BottomMenu bottomMenu;
     /** KOReader's folded corner, shown on a page with a bookmark. */
     private KoIcons.IconView dogEar;
     /** When the timer rings, in the clock of {@link System#currentTimeMillis()}; 0 when it is off. */
@@ -126,6 +129,8 @@ public class BookActivity extends ReaderActivity implements ReaderMenu.Listener,
     private final Trail trail = new Trail();
     /** Night, light, pages turned by themselves, the screen sideways. */
     private Comfort comfort;
+    /** Night as the page shows it now: with automatic night, it depends on the hour. */
+    private boolean nightShown;
     private final Handler handler = new Handler();
     private final Runnable autoTurn = this::turnByItself;
     private final Runnable ring = this::timerRang;
@@ -263,7 +268,7 @@ public class BookActivity extends ReaderActivity implements ReaderMenu.Listener,
         web.setVerticalScrollBarEnabled(false);
         web.setHorizontalScrollBarEnabled(false);
         web.setWebViewClient(new BookServer(book, getAssets(),
-                () -> ReaderCss.of(settings, comfort.background(Palette.BACKGROUND), comfort.text(Palette.LABEL),
+                () -> ReaderCss.of(settings, shown().background(Palette.BACKGROUND), shown().text(Palette.LABEL),
                         Palette.ACCENT)));
         web.addJavascriptInterface(new Pager(), "Sumi");
         GestureDetector detector = new GestureDetector(this, new GestureDetector.SimpleOnGestureListener() {
@@ -275,12 +280,8 @@ public class BookActivity extends ReaderActivity implements ReaderMenu.Listener,
                 return true;
             }
 
-            /** As in KOReader, a swipe down from the top of the page opens the top menu. */
             @Override public boolean onFling(MotionEvent a, MotionEvent b, float vx, float vy) {
-                boolean down = a != null && MenuZone.swipeOpens(a.getY(), web.getHeight(),
-                        Swipe.of(b.getX() - a.getX(), b.getY() - a.getY(), vx, vy), store.menuActivation().swipe);
-                if (down) showTopMenu(a.getX());
-                return down;
+                return a != null && flung(a.getX(), a.getY(), Swipe.of(b.getX() - a.getX(), b.getY() - a.getY(), vx, vy));
             }
 
             @Override public void onLongPress(MotionEvent e) {
@@ -292,7 +293,8 @@ public class BookActivity extends ReaderActivity implements ReaderMenu.Listener,
 
     /**
      * A tap on a link follows it, as in KOReader where links come first; at the top of the page it opens KOReader's
-     * top menu, or in the top right corner marks the page; elsewhere it turns the page or opens the panel.
+     * top menu with the bottom one, at the bottom the bottom menu, in the top right corner it marks the page;
+     * elsewhere it turns the page or opens the panel.
      */
     private void tapped(String found, float x, float y) {
         JSONObject link = linkOrNull(found);
@@ -301,12 +303,19 @@ public class BookActivity extends ReaderActivity implements ReaderMenu.Listener,
     }
 
     private void tappedPage(float x, float y) {
-        MenuZone top = MenuZone.of(x, y, web.getWidth(), web.getHeight(), store.menuActivation().tap);
-        if (top == MenuZone.NONE) controls.tap(TapZone.of(x, web.getWidth(), false)); else tappedTop(top, x);
+        MenuZone zone = MenuZone.of(x, y, web.getWidth(), web.getHeight(), store.menuActivation().tap);
+        if (zone == MenuZone.NONE) controls.tap(TapZone.of(x, web.getWidth(), false)); else tappedZone(zone, x);
     }
 
-    private void tappedTop(MenuZone top, float x) {
-        if (top == MenuZone.MENU) showTopMenu(x); else toggleBookmark();
+    private void tappedZone(MenuZone zone, float x) {
+        if (zone == MenuZone.BOOKMARK) toggleBookmark(); else showMenus(x, zone == MenuZone.MENU);
+    }
+
+    /** As in KOReader, a swipe down from the top opens the menus, a swipe up from the bottom the bottom menu. */
+    private boolean flung(float x, float y, Swipe swipe) {
+        MenuZone zone = MenuZone.ofSwipe(y, web.getHeight(), swipe, store.menuActivation().swipe);
+        if (zone != MenuZone.NONE) showMenus(x, zone == MenuZone.MENU);
+        return zone != MenuZone.NONE;
     }
 
     private static JSONObject linkOrNull(String json) {
@@ -433,6 +442,19 @@ public class BookActivity extends ReaderActivity implements ReaderMenu.Listener,
         showStatus();
         planTurn();
         dogEar.setVisibility(bookmarkHere() >= 0 ? View.VISIBLE : View.GONE);
+        if (shown().night != nightShown) recolour();
+    }
+
+    /** The comfort as shown at this hour: automatic night is night from 21 h to 7 h. */
+    private Comfort shown() {
+        return comfort.at(Calendar.getInstance().get(Calendar.HOUR_OF_DAY));
+    }
+
+    /** Night came or went: the page and its chapter take the new colours. */
+    private void recolour() {
+        paint();
+        redrawMenus();
+        relayout();
     }
 
     /** The bar under the page: where the reader is, the time and the battery, what is left. */
@@ -509,9 +531,9 @@ public class BookActivity extends ReaderActivity implements ReaderMenu.Listener,
         return Swipe.LEFT;
     }
 
-    /** Not while the top menu is open: its own swipes turn its pages. */
+    /** Not while KOReader's menus are open: their own swipes turn their pages. */
     @Override protected boolean canTurn() {
-        return book != null && topMenu == null;
+        return book != null && layer == null;
     }
 
     private void toggleMenu() {
@@ -528,13 +550,14 @@ public class BookActivity extends ReaderActivity implements ReaderMenu.Listener,
         settings = chosen;
         store.save(chosen);
         menu.sync(settings, comfort);
-        redrawTopMenu();
+        redrawMenus();
         relayout();
     }
 
-    /** A choice made in a box opened from the top menu shows at once in the menu, still open under it. */
-    private void redrawTopMenu() {
+    /** A change made from a menu, or in a box opened from it, shows at once in both menus, still open. */
+    private void redrawMenus() {
         if (topMenu != null) topMenu.render();
+        if (bottomMenu != null) bottomMenu.render();
     }
 
     private void relayout() {
@@ -551,11 +574,11 @@ public class BookActivity extends ReaderActivity implements ReaderMenu.Listener,
 
     /** Night lays the chapter out again in its colours; held sideways, the screen is made again. */
     @Override public void comfort(Comfort chosen) {
-        boolean recolour = chosen.night != comfort.night;
         comfort = chosen;
+        boolean recolour = shown().night != nightShown;
         store.saveComfort(chosen);
         menu.sync(settings, comfort);
-        redrawTopMenu();
+        redrawMenus();
         useWindow();
         paint();
         planTurn();
@@ -571,12 +594,14 @@ public class BookActivity extends ReaderActivity implements ReaderMenu.Listener,
     }
 
     private void paint() {
-        int background = comfort.background(Palette.BACKGROUND);
-        int grey = comfort.secondary(Palette.SECONDARY);
+        Comfort now = shown();
+        nightShown = now.night;
+        int background = now.background(Palette.BACKGROUND);
+        int grey = now.secondary(Palette.SECONDARY);
         column.setBackgroundColor(background);
         web.setBackgroundColor(background);
         line.setCut(background);
-        dogEar.setColor(comfort.text(Palette.LABEL));
+        dogEar.setColor(now.text(Palette.LABEL));
         done.setTextColor(grey);
         clock.setTextColor(grey);
         left.setTextColor(grey);
@@ -597,7 +622,7 @@ public class BookActivity extends ReaderActivity implements ReaderMenu.Listener,
         handler.removeCallbacks(ring);
         timerEnd = minutes > 0 ? System.currentTimeMillis() + minutes * 60_000L : 0;
         menu.timerSet(minutes);
-        redrawTopMenu();
+        redrawMenus();
         if (minutes > 0) handler.postDelayed(ring, minutes * 60_000L);
     }
 
@@ -615,7 +640,9 @@ public class BookActivity extends ReaderActivity implements ReaderMenu.Listener,
 
     @Override protected void onShow() {
         super.onShow();
-        if (book != null) planTurn();
+        if (book == null) return;
+        planTurn();
+        if (shown().night != nightShown) recolour();
     }
 
     @Override public void back() {
@@ -828,9 +855,14 @@ public class BookActivity extends ReaderActivity implements ReaderMenu.Listener,
         Toast.makeText(this, text, Toast.LENGTH_SHORT).show();
     }
 
-    /** With KOReader's top menu open, up one level; else the panel closes, else the last jump is undone. */
+    /**
+     * With KOReader's top menu open, up one level; with the bottom menu alone, it closes; else the panel closes, else
+     * the last jump is undone.
+     */
     @Override public void onBackPressed() {
-        if (topMenu != null) topMenu.up(); else backBelowTopMenu();
+        if (topMenu != null) topMenu.up();
+        else if (layer != null) closeMenus();
+        else backBelowTopMenu();
     }
 
     private void backBelowTopMenu() {
@@ -848,18 +880,47 @@ public class BookActivity extends ReaderActivity implements ReaderMenu.Listener,
         SumiFiles.close(book);
     }
 
-    // --- KOReader's top menu
+    // --- KOReader's menus
 
-    /** Opens on the first tab for a tap on the left, the last on the right, the tab used last in the middle. */
-    private void showTopMenu(float x) {
-        if (topMenu != null || book == null) return;
+    /**
+     * Opens KOReader's menus: the top one with the bottom one under it (KOReader's default), or the bottom one alone.
+     * The top menu opens on the first tab for a tap on the left, the last on the right, the tab used last in the middle.
+     */
+    private void showMenus(float x, boolean withTop) {
+        if (!menusCanOpen()) return;
         menu.setVisibility(View.GONE);
-        TouchMenu touch = new TouchMenu(new BookMenu(this, this).tabs(), TopMenu.fit(this, root.getHeight()),
-                store.menuTab(key));
+        layer = new MenuLayer(this, this::closeMenus);
+        if (withTop) showTopMenu(x);
+        showBottomMenu();
+        root.addView(layer, new FrameLayout.LayoutParams(-1, -1));
+    }
+
+    /** Once the book is open, and not twice. */
+    private boolean menusCanOpen() {
+        return layer == null && book != null;
+    }
+
+    private void showBottomMenu() {
+        ConfigMenu config = new ConfigMenu(new BookMenu(this, this).bottom(), store.configTab(key));
+        bottomMenu = new BottomMenu(this, config, new BottomMenu.Listener() {
+            @Override public void closed() {
+                closeMenus();
+            }
+
+            @Override public TopMenu.Colours colours() {
+                return menuColours();
+            }
+        });
+        layer.bottom(bottomMenu, bottomMenu::swiped);
+    }
+
+    private void showTopMenu(float x) {
+        TouchMenu touch = new TouchMenu(new BookMenu(this, this).tabs(),
+                TopMenu.fit(this, root.getHeight() - Ui.dp(this, BottomMenu.MOST_DP)), store.menuTab(key));
         touch.show(MenuZone.tab(x, web.getWidth(), touch.remembered(), touch.tabCount()));
         topMenu = new TopMenu(this, touch, new TopMenu.Listener() {
-            @Override public void closed(int tab) {
-                closeTopMenu(tab);
+            @Override public void closed() {
+                closeMenus();
             }
 
             @Override public String clock() {
@@ -873,17 +934,27 @@ public class BookActivity extends ReaderActivity implements ReaderMenu.Listener,
             }
 
             @Override public TopMenu.Colours colours() {
-                return new TopMenu.Colours(comfort.background(Palette.BACKGROUND), comfort.text(Palette.LABEL),
-                        comfort.secondary(Palette.SECONDARY));
+                return menuColours();
             }
         });
-        root.addView(topMenu, new FrameLayout.LayoutParams(-1, -1));
+        layer.top(topMenu, topMenu::swiped);
     }
 
-    private void closeTopMenu(int tab) {
-        store.saveMenuTab(key, tab);
-        root.removeView(topMenu);
+    /** The page's colours now: night may have come since the menus opened. */
+    private TopMenu.Colours menuColours() {
+        Comfort now = shown();
+        return new TopMenu.Colours(now.background(Palette.BACKGROUND), now.text(Palette.LABEL),
+                now.secondary(Palette.SECONDARY));
+    }
+
+    /** Both menus close together, as in KOReader; each keeps its tab for this book. */
+    private void closeMenus() {
+        if (topMenu != null) store.saveMenuTab(key, topMenu.remembered());
+        store.saveConfigTab(key, bottomMenu.tab());
+        root.removeView(layer);
+        layer = null;
         topMenu = null;
+        bottomMenu = null;
     }
 
     /** With the top menu open, the volume keys turn its pages. */

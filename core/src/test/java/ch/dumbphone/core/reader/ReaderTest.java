@@ -87,6 +87,8 @@ public class ReaderTest {
         assertEquals(ReaderSettings.SPACINGS.length, ReaderSettings.spacingLabels().length);
         assertEquals("1,2", ReaderSettings.spacingLabels()[0]);
         assertEquals("44 px", ReaderSettings.marginLabels()[ReaderSettings.MARGINS.length - 1]);
+        assertEquals("12 px", ReaderSettings.sizeLabels()[0]);
+        assertEquals("32 px", ReaderSettings.sizeLabels()[ReaderSettings.SIZES.length - 1]);
         assertEquals("36 px", ReaderSettings.verticalLabels()[ReaderSettings.VERTICALS.length - 1]);
         assertEquals("+1", ReaderSettings.weightLabels()[1]);
     }

@@ -28,7 +28,7 @@ public class ComfortTest {
         assertEquals(0.05f, c.brightness(), 1e-6);
         assertEquals(15_000, c.turnMillis());
         assertTrue(c.landscape);
-        assertEquals("Nuit : non", c.nextNight().nightLabel());
+        assertEquals("Nuit : non", c.nextNight().nextNight().nightLabel());
         assertEquals("Paysage : non", c.nextLandscape().landscapeLabel());
         Comfort light = START;
         for (int i = 0; i < Comfort.LIGHTS.length; i++) light = light.nextLight();
@@ -60,7 +60,10 @@ public class ComfortTest {
         assertEquals("0 0 0 0", Comfort.decode("1 7 3 0").encode());
         assertEquals("0 0 0 0", Comfort.decode("1 2 7 0").encode());
         assertEquals("0 6 0 0", Comfort.decode("0 6 0 0").encode());
-        assertEquals("1 0 0 1", Comfort.decode("7 0 0 7").encode());
+        assertEquals("1 0 0 1", Comfort.decode("1 0 0 7").encode());
+        assertEquals("0 0 0 0", Comfort.decode("4 0 0 0").encode());
+        assertEquals("0 0 0 0", Comfort.decode("-1 0 0 0").encode());
+        assertEquals("0 0 0 0", Comfort.decode("x 0 0 0").encode());
     }
 
     @Test public void atNightThePageIsBlackWithGreyLettersElseTheThemesColours() {
@@ -71,6 +74,35 @@ public class ComfortTest {
         assertEquals(0xFFFFFFFF, START.background(0xFFFFFFFF));
         assertEquals(0xFF000000, START.text(0xFF000000));
         assertEquals(0xFF123456, START.secondary(0xFF123456));
+    }
+
+    @Test public void automaticNightIsNightFromNinePmToSevenAmAndTheChoiceStays() {
+        Comfort auto = START.nextNight().nextNight();
+        assertEquals("Nuit : auto", auto.nightLabel());
+        assertTrue(auto.autoNight);
+        assertFalse(auto.night);
+        assertTrue(auto.at(21).night);
+        assertTrue(auto.at(6).night);
+        assertFalse(auto.at(7).night);
+        assertFalse(auto.at(20).night);
+        assertTrue(auto.at(23).autoNight);
+        assertEquals(Comfort.NIGHT_BACKGROUND, auto.at(22).background(0xFFFFFFFF));
+        assertEquals("Nuit : non", auto.nextNight().nightLabel());
+        assertFalse(START.at(23).night);
+        assertTrue(START.nextNight().at(12).night);
+    }
+
+    @Test public void automaticNightIsKeptWithTheOthersAndSetApartFromNight() {
+        Comfort auto = START.withAutoNight(true);
+        assertEquals("2 0 0 0", auto.encode());
+        assertEquals("2 0 0 0", Comfort.decode("2 0 0 0").encode());
+        assertEquals("3 0 0 0", auto.withNight(true).encode());
+        assertEquals("3 0 0 0", Comfort.decode("3 0 0 0").encode());
+        assertEquals("Nuit : oui", auto.withNight(true).nightLabel());
+        assertEquals("Nuit : auto", auto.withNight(true).nextNight().nightLabel());
+        assertFalse(auto.withAutoNight(false).autoNight);
+        assertTrue(auto.withLight(2).withTurn(1).withLandscape(true).autoNight);
+        assertTrue(auto.nextLight().nextTurn().nextLandscape().autoNight);
     }
 
     // --- the timer, for this reading only

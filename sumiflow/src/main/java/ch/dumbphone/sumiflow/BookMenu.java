@@ -2,6 +2,7 @@ package ch.dumbphone.sumiflow;
 
 import android.app.AlertDialog;
 import android.content.Context;
+import ch.dumbphone.core.menu.ConfigMenu;
 import ch.dumbphone.core.menu.MenuActivation;
 import ch.dumbphone.core.menu.MenuItem;
 import ch.dumbphone.core.menu.TouchMenu;
@@ -93,6 +94,33 @@ final class BookMenu {
                 TouchMenu.Tab.of("appbar.menu", this::main));
     }
 
+    /**
+     * KOReader's bottom menu (frontend/ui/data/creoptions.lua), with its French names: rotation, margins, view, text
+     * size, contrast. Its other options (two columns, render mode, word spacing, contrast, hinting...) SumiFlow cannot do.
+     */
+    List<ConfigMenu.Tab> bottom() {
+        ReaderSettings d = ReaderSettings.DEFAULT;
+        return Arrays.asList(
+                ConfigMenu.Tab.of("appbar.rotation", ConfigMenu.Option.toggle("Pivoter",
+                        new String[] {"Portrait", "Paysage"}, 0, () -> reader.comfortNow().landscape ? 1 : 0,
+                        at -> reader.comfort(reader.comfortNow().withLandscape(at == 1)))),
+                ConfigMenu.Tab.of("appbar.crop",
+                        ConfigMenu.Option.progress("Marges G/D", ReaderSettings.marginLabels(), d.margin,
+                                () -> reader.settings().margin, at -> reader.apply(reader.settings().withMargin(at))),
+                        ConfigMenu.Option.progress("Marges Haut/Bas", ReaderSettings.verticalLabels(), d.vertical,
+                                () -> reader.settings().vertical,
+                                at -> reader.apply(reader.settings().withVertical(at)))),
+                ConfigMenu.Tab.of("appbar.pageview", ConfigMenu.Option.progress("Interligne",
+                        ReaderSettings.spacingLabels(), d.spacing, () -> reader.settings().spacing,
+                        at -> reader.apply(reader.settings().withSpacing(at)))),
+                ConfigMenu.Tab.of("appbar.textsize", ConfigMenu.Option.progress("Taille de la police",
+                        ReaderSettings.sizeLabels(), d.size, () -> reader.settings().size,
+                        at -> reader.apply(reader.settings().withSize(at - reader.settings().size)))),
+                ConfigMenu.Tab.of("appbar.contrast", ConfigMenu.Option.toggle("Épaisseur de la police",
+                        ReaderSettings.weightLabels(), d.weight, () -> reader.settings().weight,
+                        at -> reader.apply(reader.settings().withWeight(at)))));
+    }
+
     private List<MenuItem> navigation() {
         return Arrays.asList(
                 MenuItem.of("Table des matières", reader::showContents),
@@ -145,7 +173,10 @@ final class BookMenu {
         return Arrays.asList(
                 MenuItem.of("Éclairage", this::chooseLight),
                 MenuItem.of("Mode nuit", () -> reader.comfort(reader.comfortNow().withNight(!reader.comfortNow().night)))
-                        .checked(() -> reader.comfortNow().night).separator(),
+                        .checked(() -> reader.comfortNow().night),
+                MenuItem.of("Mode nuit automatique (21 h à 7 h)", () -> reader.comfort(reader.comfortNow()
+                        .withAutoNight(!reader.comfortNow().autoNight))).checked(() -> reader.comfortNow().autoNight)
+                        .separator(),
                 MenuItem.sub("Écran", () -> Arrays.asList(MenuItem.sub("Pivoter", this::rotations))).separator(),
                 MenuItem.sub("Touchers et gestes", () -> Arrays.asList(MenuItem.sub("Activation du menu",
                         this::activation))).separator(),
