@@ -11,9 +11,10 @@ public final class ReaderCss {
 
     public static String of(ReaderSettings s, int background, int text, int accent) {
         int margin = ReaderSettings.MARGINS[s.margin];
+        int vertical = ReaderSettings.VERTICALS[s.vertical];
         return fontFaces(s.font)
                 + "html { background: " + hex(background) + "; overflow: hidden; height: 100%; }\n"
-                + "body { margin: 0 !important; padding: " + margin + "px " + margin + "px; height: 100%;"
+                + "body { margin: 0 !important; padding: " + vertical + "px " + margin + "px; height: 100%;"
                 + " box-sizing: border-box; -webkit-column-gap: " + 2 * margin + "px; -webkit-column-fill: auto;"
                 + " font-size: " + ReaderSettings.SIZES[s.size] + "px !important;"
                 + " background: " + hex(background) + " !important; }\n"
@@ -21,6 +22,7 @@ public final class ReaderCss {
                 + family(s.font) + " }\n"
                 + "body p, body div, body li { line-height: " + ReaderSettings.SPACINGS[s.spacing] + " !important; }\n"
                 + alignment(s)
+                + weight(s)
                 + "a, a * { color: " + hex(accent) + " !important; text-decoration: none; }\n"
                 + "img, svg, image { max-width: 100% !important; max-height: 95vh !important; height: auto; }\n"
                 + "body span.sumi-mark { background-color: " + tint(accent, "0.3") + " !important; }\n"
@@ -31,6 +33,12 @@ public final class ReaderCss {
     /** Set left, the book's own justified text is set left too: many books justify their whole body. */
     private static String alignment(ReaderSettings s) {
         return s.justified ? "body p { text-align: justify; }\n" : "html body, body p { text-align: left; }\n";
+    }
+
+    /** Bolder letters: an outline of their own colour around each. */
+    private static String weight(ReaderSettings s) {
+        double outline = ReaderSettings.WEIGHTS[s.weight];
+        return outline == 0 ? "" : "body, body * { -webkit-text-stroke: " + outline + "px; }\n";
     }
 
     /** The accent, see-through, behind words found by a search, highlighted, or being chosen. */

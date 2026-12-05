@@ -211,8 +211,14 @@ Une étape à la fois. Après chaque étape : tests, vérification sur le télé
      KOReader.
    - D : réglage « Alignement : Justifié / À gauche » (5e champ de `ReaderSettings.encode`, les anciens réglages restent
      justifiés). « À gauche » met aussi `html body` à gauche, car beaucoup de livres justifient tout le `body`. La césure
-     française commence à 5 lettres (avant : 6). Pas fait : plus de pas d'interligne et de marges, graisse de la police
-     (le navigateur d'Android 4.4 ne sait pas limiter l'étirement des espaces comme KOReader).
+     française commence à 5 lettres (avant : 6).
+   - D, suite (5 décembre 2026, soir) : plus de pas pour la taille (12 à 32 px), l'interligne (1,2 à 2) et les marges
+     des côtés (4 à 44 px) ; nouvelles marges en haut et en bas (0 à 36 px) et « Graisse » (normale, +1 à +3 : un
+     contour de la couleur des lettres, `-webkit-text-stroke`). Dans le menu, ces quatre réglages ouvrent une liste.
+     `ReaderSettings.encode` commence par `v2` ; les réglages gardés avant gardent les mêmes valeurs (chaque ancien
+     pas est dans les nouvelles listes, haut et bas = côtés) : vérifié au pixel près sur le téléphone. Pas fait :
+     l'espace entre les mots (le navigateur d'Android 4.4 ne sait pas limiter l'étirement des espaces comme
+     KOReader ; la césure aide).
 
 7. **B et C : faits, pas commités (5 décembre 2026), vérifiés sur le téléphone avec Épictète.**
    - B : « Aller à… » dans le menu (première ligne, entre Sommaire et Chercher) : un curseur sur tout le livre, qui

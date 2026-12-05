@@ -64,8 +64,10 @@ public class ReaderTest {
         assertEquals(bigger.encode(), ReaderSettings.decode(bigger.encode()).encode());
         assertEquals(ReaderSettings.SIZES.length - 1, s.withSize(+99).size);
         assertEquals(0, s.withSize(-99).size);
-        assertEquals((s.spacing + 1) % ReaderSettings.SPACINGS.length, s.nextSpacing().spacing);
-        assertEquals((s.margin + 1) % ReaderSettings.MARGINS.length, s.nextMargin().margin);
+        ReaderSettings all = s.withSpacing(7).withMargin(8).withVertical(0).withWeight(3);
+        assertEquals("v2 NOTO_SERIF 6 7 8 0 3 1", all.encode());
+        assertEquals(all.encode(), ReaderSettings.decode(all.encode()).encode());
+        assertEquals(s.encode(), s.withSpacing(99).withMargin(-1).withVertical(99).withWeight(-1).encode());
         assertEquals(ReaderFont.INTER, s.withFont(ReaderFont.INTER).font);
         assertEquals(ReaderSettings.DEFAULT.encode(), ReaderSettings.decode("1 2").encode());
         assertEquals(ReaderSettings.DEFAULT.encode(), ReaderSettings.decode("NOPE 99 0 0").encode());
@@ -74,10 +76,19 @@ public class ReaderTest {
     @Test public void theMenuNamesEachStepAndCyclesTheFonts() {
         assertEquals(ReaderFont.INTER, ReaderFont.NOTO_SERIF.next());
         assertEquals(ReaderFont.NOTO_SERIF, ReaderFont.SYSTEM.next());
-        assertEquals(ReaderSettings.SPACINGS.length, ReaderSettings.SPACING_LABELS.length);
-        assertEquals(ReaderSettings.MARGINS.length, ReaderSettings.MARGIN_LABELS.length);
-        assertEquals("Normal", ReaderSettings.DEFAULT.spacingLabel());
-        assertEquals("Moyennes", ReaderSettings.DEFAULT.marginLabel());
+        ReaderSettings s = ReaderSettings.DEFAULT;
+        assertEquals("1,5", s.spacingLabel());
+        assertEquals("20 px", s.marginLabel());
+        assertEquals("20 px", s.verticalLabel());
+        assertEquals("normale", s.weightLabel());
+        assertEquals("2", s.withSpacing(7).spacingLabel());
+        assertEquals("+3", s.withWeight(3).weightLabel());
+        assertEquals("0 px", s.withVertical(0).verticalLabel());
+        assertEquals(ReaderSettings.SPACINGS.length, ReaderSettings.spacingLabels().length);
+        assertEquals("1,2", ReaderSettings.spacingLabels()[0]);
+        assertEquals("44 px", ReaderSettings.marginLabels()[ReaderSettings.MARGINS.length - 1]);
+        assertEquals("36 px", ReaderSettings.verticalLabels()[ReaderSettings.VERTICALS.length - 1]);
+        assertEquals("+1", ReaderSettings.weightLabels()[1]);
     }
 
     @Test public void theStyleCarriesTheSettingsAndTheTheme() {
@@ -85,7 +96,11 @@ public class ReaderTest {
         String css = ReaderCss.of(s, 0xFFF6F0E6, 0xFF2B2420, 0xFFAF52DE);
         assertTrue(css.contains("font-size: " + ReaderSettings.SIZES[s.size] + "px !important"));
         assertTrue(css.contains("line-height: " + ReaderSettings.SPACINGS[s.spacing] + " !important"));
-        assertTrue(css.contains("padding: " + ReaderSettings.MARGINS[s.margin] + "px "));
+        assertTrue(css.contains("padding: 20px 20px;"));
+        assertTrue(ReaderCss.of(s.withVertical(1).withMargin(0), 0, 0, 0).contains("padding: 4px 4px;"));
+        assertTrue(ReaderCss.of(s.withVertical(0).withMargin(8), 0, 0, 0).contains("padding: 0px 44px;"));
+        assertFalse(css.contains("text-stroke"));
+        assertTrue(ReaderCss.of(s.withWeight(2), 0, 0, 0).contains("body, body * { -webkit-text-stroke: 0.4px; }"));
         assertTrue(css.contains("background: #f6f0e6"));
         assertTrue(css.contains("color: #2b2420 !important"));
         assertTrue(css.contains("'Noto Serif'"));
@@ -105,7 +120,8 @@ public class ReaderTest {
         assertTrue(ReaderCss.of(left, 0, 0, 0).contains("html body, body p { text-align: left; }"));
         assertEquals(left.encode(), ReaderSettings.decode(left.encode()).encode());
         assertTrue(left.nextAlignment().justified);
-        assertFalse(left.withSize(1).nextSpacing().nextMargin().withFont(ReaderFont.INTER).justified);
+        assertFalse(left.withSize(1).withSpacing(0).withMargin(0).withVertical(0).withWeight(1)
+                .withFont(ReaderFont.INTER).justified);
     }
 
     // --- taps

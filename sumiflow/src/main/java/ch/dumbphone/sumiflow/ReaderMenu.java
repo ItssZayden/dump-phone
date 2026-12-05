@@ -14,7 +14,7 @@ import ch.dumbphone.ui.Ui;
 
 /**
  * The panel a tap in the middle of the page opens: table of contents, bookmarks, highlights and search; text size,
- * line spacing, margins, font and alignment; night, light, pages turned by themselves, the screen sideways and a
+ * line spacing, margins (sides, top and bottom), weight, font and alignment; night, light, pages turned by themselves, the screen sideways and a
  * timer; the way back to the page a jump left, and to the library. Two or three buttons a row, so it fits the
  * screen; held sideways, it scrolls.
  */
@@ -51,6 +51,8 @@ final class ReaderMenu extends ScrollView {
     private int minutes;
     private final TextView spacing;
     private final TextView margins;
+    private final TextView vertical;
+    private final TextView weight;
     private final TextView font;
     private final TextView alignment;
     private final TextView night;
@@ -75,9 +77,16 @@ final class ReaderMenu extends ScrollView {
         night = button("", v -> comfort(this.comfort.nextNight()));
         row(button("Signets", v -> listener.showBookmarks()), button("Notes", v -> listener.showHighlights()), night);
         row(button("A−", v -> apply(settings.withSize(-1))), button("A+", v -> apply(settings.withSize(+1))));
-        spacing = button("", v -> apply(settings.nextSpacing()));
-        margins = button("", v -> apply(settings.nextMargin()));
+        spacing = button("", v -> pick("Interligne", ReaderSettings.spacingLabels(), settings.spacing,
+                at -> apply(settings.withSpacing(at))));
+        margins = button("", v -> pick("Marges des côtés", ReaderSettings.marginLabels(), settings.margin,
+                at -> apply(settings.withMargin(at))));
         row(spacing, margins);
+        vertical = button("", v -> pick("Marges en haut et en bas", ReaderSettings.verticalLabels(),
+                settings.vertical, at -> apply(settings.withVertical(at))));
+        weight = button("", v -> pick("Graisse", ReaderSettings.weightLabels(), settings.weight,
+                at -> apply(settings.withWeight(at))));
+        row(vertical, weight);
         font = button("", v -> apply(settings.withFont(settings.font.next())));
         alignment = button("", v -> apply(settings.nextAlignment()));
         row(font, alignment);
@@ -107,6 +116,11 @@ final class ReaderMenu extends ScrollView {
         button.setBackground(Ui.pressable(getContext()));
         button.setOnClickListener(action);
         return button;
+    }
+
+    /** A list of every step, the current one ticked. */
+    private void pick(String title, String[] labels, int current, BookDialogs.Pick chosen) {
+        BookDialogs.choose(getContext(), title, labels, current, chosen);
     }
 
     private void apply(ReaderSettings next) {
@@ -140,7 +154,9 @@ final class ReaderMenu extends ScrollView {
 
     private void showLabels() {
         spacing.setText("Interligne : " + settings.spacingLabel());
-        margins.setText("Marges : " + settings.marginLabel());
+        margins.setText("Côtés : " + settings.marginLabel());
+        vertical.setText("Haut, bas : " + settings.verticalLabel());
+        weight.setText("Graisse : " + settings.weightLabel());
         font.setText(settings.font.label);
         alignment.setText(settings.alignmentLabel());
         night.setText(comfort.nightLabel());
