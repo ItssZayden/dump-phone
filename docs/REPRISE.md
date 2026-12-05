@@ -248,5 +248,19 @@ Une étape à la fois. Après chaque étape : tests, vérification sur le télé
    - Pas fait : défilement continu. Les pages sont des colonnes de la largeur de l'écran ; un défilement continu demande
      une autre mise en page entière (position, signets, surlignages, barre d'état).
 
+9. **F : fait, pas commité (5 décembre 2026), vérifié sur le téléphone avec L'Île au trésor.**
+   - La fenêtre de définition a un bouton « Plus… » : « Ajouter au vocabulaire » et « Wikipédia » (`WordActions`).
+   - Ajouter au vocabulaire : la carte a le mot devant et la première définition derrière, en texte simple, coupée à
+     300 lettres (`NewWord`, core). On choisit le paquet d'Apprendre ; « Vocabulaire » vient en premier s'il n'existe
+     pas encore. La carte est ajoutée à la fin du fichier, les autres lignes ne changent pas ; un mot déjà dans le
+     paquet n'est pas ajouté deux fois. Sans définition, rien n'est ajouté.
+   - `DeckFiles` (core) : le dossier `Apprendre/Cartes`, la liste des paquets et leurs noms, pour Apprendre et SumiFlow
+     (avant, dans `LearnStore` seulement). Apprendre est dans le launcher : installer aussi le launcher.
+   - Wikipédia : le résumé de la page française du mot (API `page/summary`), avec la source. Le réseau vient d'Onde :
+     `OndeApp` (nouvelle classe `Application` du player) donne `Net` à `Online` (sumiflow) au démarrage. Sans réseau,
+     ou sans page pour ce mot : « Wikipédia ne répond pas… ». Pas testé avec le réseau (le téléphone était hors ligne).
+   - Traduction : le dictionnaire « French-English Wiktionary » est déjà dans `Dictionnaires` ; ses traductions sont dans
+     la fenêtre de définition, sans réseau. Pas de service de traduction en ligne.
+
 Idées proposées en plus : recherche dans la bibliothèque, lecture à voix haute des phrases des leçons, rappel quand la série est en
 danger, export des statistiques, mode nuit automatique.

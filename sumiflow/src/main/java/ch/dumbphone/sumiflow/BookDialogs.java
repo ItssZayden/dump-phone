@@ -144,13 +144,27 @@ final class BookDialogs {
     }
 
     /** A word's definitions; "Surligner…" keeps the word as the start of a highlight, anything else lets it go. */
-    static void definition(Context context, String word, String html, Runnable highlight, Runnable cancel) {
+    static void definition(Context context, String word, String html, Runnable highlight, Runnable cancel,
+                           Runnable more) {
         new AlertDialog.Builder(context, Palette.dialogTheme())
                 .setTitle(word)
                 .setMessage(Html.fromHtml(html))
                 .setPositiveButton("Surligner…", (d, w) -> highlight.run())
+                .setNeutralButton("Plus…", (d, w) -> {
+                    cancel.run();
+                    more.run();
+                })
                 .setNegativeButton("Fermer", (d, w) -> cancel.run())
                 .setOnCancelListener(d -> cancel.run())
+                .show();
+    }
+
+    /** Some text to read, and « Fermer ». */
+    static void text(Context context, String title, String text) {
+        new AlertDialog.Builder(context, Palette.dialogTheme())
+                .setTitle(title)
+                .setMessage(text)
+                .setPositiveButton("Fermer", null)
                 .show();
     }
 

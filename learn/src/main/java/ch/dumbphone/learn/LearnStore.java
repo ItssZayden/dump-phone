@@ -5,12 +5,12 @@ import android.os.Environment;
 import ch.dumbphone.core.Days;
 import ch.dumbphone.core.journal.JournalSummary;
 import ch.dumbphone.core.learn.Card;
+import ch.dumbphone.core.learn.DeckFiles;
 import ch.dumbphone.core.learn.CardState;
 import ch.dumbphone.core.learn.DeckStates;
 import ch.dumbphone.core.learn.DeckText;
 import ch.dumbphone.core.learn.Grade;
 import ch.dumbphone.core.learn.LearnProgress;
-import ch.dumbphone.core.player.NaturalOrder;
 import ch.dumbphone.journal.JournalData;
 import ch.dumbphone.ui.Streams;
 import java.io.File;
@@ -20,7 +20,6 @@ import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.TimeZone;
 
@@ -43,7 +42,7 @@ public final class LearnStore {
     }
 
     static File decksFolder() {
-        return new File(root(), "Cartes");
+        return new File(Environment.getExternalStorageDirectory(), DeckFiles.FOLDER);
     }
 
     private static File kept(String name) {
@@ -51,20 +50,12 @@ public final class LearnStore {
     }
 
     static List<File> decks() {
-        List<File> decks = new ArrayList<>();
-        File[] files = decksFolder().listFiles();
-        for (File f : files == null ? new File[0] : files) addIfDeck(decks, f);
-        Collections.sort(decks, (a, b) -> NaturalOrder.INSTANCE.compare(a.getName(), b.getName()));
-        return decks;
-    }
-
-    private static void addIfDeck(List<File> decks, File f) {
-        if (f.isFile() && f.getName().toLowerCase(Locale.ROOT).matches(".+[.](tsv|csv|txt)")) decks.add(f);
+        return DeckFiles.in(decksFolder());
     }
 
     /** A deck's name as shown: its file name without the ending. */
     static String name(File deck) {
-        return deck.getName().replaceAll("[.][A-Za-z]+$", "");
+        return DeckFiles.name(deck);
     }
 
     /**
@@ -72,7 +63,7 @@ public final class LearnStore {
      * name become spaces.
      */
     static File newDeck(String name) {
-        File deck = new File(decksFolder(), name.replaceAll("[\\\\/:*?\"<>|\\s]+", " ").trim() + ".tsv");
+        File deck = DeckFiles.named(decksFolder(), name);
         if (!deck.exists()) saveCards(deck, new ArrayList<Card>());
         return deck;
     }
@@ -103,11 +94,7 @@ public final class LearnStore {
 
     /** Courses are files like decks, their sentences in learning order: French, tab, the language learnt. */
     static List<File> courses() {
-        List<File> courses = new ArrayList<>();
-        File[] files = new File(root(), "Langues").listFiles();
-        for (File f : files == null ? new File[0] : files) addIfDeck(courses, f);
-        Collections.sort(courses, (a, b) -> NaturalOrder.INSTANCE.compare(a.getName(), b.getName()));
-        return courses;
+        return DeckFiles.in(new File(root(), "Langues"));
     }
 
     /** How many lessons of the course are done. */

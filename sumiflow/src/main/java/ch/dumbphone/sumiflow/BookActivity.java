@@ -606,12 +606,16 @@ public class BookActivity extends ReaderActivity implements ReaderMenu.Listener 
         toast("Signet ajouté");
     }
 
-    /** A long press shows the word's definitions; the word stays marked in case a highlight starts there. */
+    /**
+     * A long press shows the word's definitions; the word stays marked in case a highlight starts there. « Plus… »
+     * keeps it in a deck of Apprendre, or shows its Wikipédia page.
+     */
     private void lookUp(String word) {
         Async.load(() -> Dictionaries.lookup(Lexicon.all(this), word),
                 found -> BookDialogs.definition(this, word, DictionaryPage.html(found, Lexicon.all(this).size()),
                         () -> toast("Appui long sur le dernier mot"),
-                        () -> web.evaluateJavascript("sumiCancelPick()", null)));
+                        () -> web.evaluateJavascript("sumiCancelPick()", null),
+                        () -> WordActions.offer(this, word, found)));
     }
 
     /** Words chosen by two long presses: highlighted as they are, or with a note. */
