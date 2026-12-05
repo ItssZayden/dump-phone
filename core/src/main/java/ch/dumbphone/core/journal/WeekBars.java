@@ -1,6 +1,6 @@
 package ch.dumbphone.core.journal;
 
-/** How the week chart draws its bars, and how the streak reads. */
+/** How the week chart draws its bars, and how a streak reads. */
 public final class WeekBars {
     public enum Style { EMPTY, READ, TODAY }
 
@@ -8,12 +8,12 @@ public final class WeekBars {
 
     private WeekBars() {}
 
-    /** Each day's reading as a share of the busiest day, from 0 to 1. */
+    /** Each day's reading as a share of the busiest day, from 0 to 1; a week without reading is all 0. */
     public static double[] heights(long[] seconds) {
-        long max = 0;
+        long max = 1;
         for (long s : seconds) max = Math.max(max, s);
         double[] heights = new double[seconds.length];
-        for (int i = 0; i < seconds.length && max > 0; i++) heights[i] = seconds[i] / (double) max;
+        for (int i = 0; i < seconds.length; i++) heights[i] = seconds[i] / (double) max;
         return heights;
     }
 
@@ -22,9 +22,9 @@ public final class WeekBars {
         return seconds > 0 ? Style.READ : Style.EMPTY;
     }
 
-    /** Null when there is no streak to show. */
-    public static String streakText(int days) {
-        if (days == 0) return null;
-        return days == 1 ? "1 jour de lecture" : days + " jours d'affilée";
+    /** A streak in words: {@code none} for no day, {@code one} for a single day, else the count and {@code many}. */
+    public static String counted(int days, String none, String one, String many) {
+        if (days == 0) return none;
+        return days == 1 ? one : days + many;
     }
 }

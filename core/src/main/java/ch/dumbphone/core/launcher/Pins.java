@@ -24,6 +24,15 @@ public final class Pins {
         return !pins.contains(key) && pins.size() >= HomeLayout.MAX_PINNED;
     }
 
+    /** {@code old}'s pin goes to {@code key} in the same place; it is only dropped when {@code key} is null or pinned. */
+    public static List<String> replace(List<String> pins, String old, String key) {
+        List<String> next = new ArrayList<>(pins);
+        int at = next.indexOf(old);
+        if (at < 0) return next;
+        if (key == null || next.contains(key)) next.remove(at); else next.set(at, key);
+        return next;
+    }
+
     public static String encode(List<String> pins) {
         StringBuilder out = new StringBuilder();
         for (String key : pins) {

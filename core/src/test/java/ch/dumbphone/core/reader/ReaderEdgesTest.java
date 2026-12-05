@@ -86,8 +86,22 @@ public class ReaderEdgesTest {
 
     @Test public void eachSettingMustBeInItsRange() {
         String fallback = ReaderSettings.DEFAULT.encode();
-        assertEquals("NOTO_SERIF 0 0 0", ReaderSettings.decode("NOTO_SERIF 0 0 0").encode());
-        assertEquals("INTER 10 2 2", ReaderSettings.decode("INTER 10 2 2").encode());
+        // kept before more steps: each old step is the same value in the new lists, top and bottom as the sides
+        assertEquals("v2 NOTO_SERIF 2 1 2 3 0 1", ReaderSettings.decode("NOTO_SERIF 0 0 0").encode());
+        assertEquals("v2 INTER 13 5 6 6 0 0", ReaderSettings.decode("INTER 10 2 2 0").encode());
+        assertEquals("v2 NOTO_SERIF 6 3 4 5 0 1", ReaderSettings.decode("NOTO_SERIF 4 1 1 1").encode());
+        assertEquals(fallback, ReaderSettings.decode("NOTO_SERIF 4 1 1 1 1").encode());
+        assertEquals(fallback, ReaderSettings.decode("v2 NOTO_SERIF 16 0 0 0 0 1").encode());
+        assertEquals(fallback, ReaderSettings.decode("v2 NOTO_SERIF 0 8 0 0 0 1").encode());
+        assertEquals(fallback, ReaderSettings.decode("v2 NOTO_SERIF 0 0 9 0 0 1").encode());
+        assertEquals(fallback, ReaderSettings.decode("v2 NOTO_SERIF 0 0 0 8 0 1").encode());
+        assertEquals(fallback, ReaderSettings.decode("v2 NOTO_SERIF 0 0 0 0 4 1").encode());
+        assertEquals(fallback, ReaderSettings.decode("v2 NOTO_SERIF 0 0 0 0 -1 1").encode());
+        assertEquals(fallback, ReaderSettings.decode("v2 NOTO_SERIF 0 0 0 -1 0 1").encode());
+        assertEquals(fallback, ReaderSettings.decode("v2 NOPE 0 0 0 0 0 1").encode());
+        assertEquals(fallback, ReaderSettings.decode("v3 NOTO_SERIF 0 0 0 0 0 1").encode());
+        assertEquals(fallback, ReaderSettings.decode("v2 NOTO_SERIF x 0 0 0 0 1").encode());
+        assertEquals("v2 NOTO_SERIF 0 0 0 0 0 0", ReaderSettings.decode("v2 NOTO_SERIF 0 0 0 0 0 0").encode());
         assertEquals(fallback, ReaderSettings.decode("NOTO_SERIF 11 1 1").encode());
         assertEquals(fallback, ReaderSettings.decode("NOTO_SERIF -1 1 1").encode());
         assertEquals(fallback, ReaderSettings.decode("NOTO_SERIF 4 3 1").encode());

@@ -1,6 +1,7 @@
 package ch.dumbphone.sumiflow;
 
 import ch.dumbphone.core.reader.EpubPackage;
+import ch.dumbphone.core.reader.HtmlText;
 import ch.dumbphone.core.reader.TableOfContents;
 import ch.dumbphone.core.reader.TocEntry;
 import ch.dumbphone.ui.Streams;
@@ -91,6 +92,22 @@ final class EpubBook implements Closeable {
     String text(String path) throws IOException {
         try (InputStream in = open(path)) {
             return new String(Streams.readAll(in), "UTF-8");
+        }
+    }
+
+    /** Characters of text in each chapter, to guess its pages; reads every chapter, so not on the main thread. */
+    long[] letters() {
+        long[] letters = new long[sizes.length];
+        for (int i = 0; i < letters.length; i++) letters[i] = lettersOf(pack.spine.get(i));
+        return letters;
+    }
+
+    /** A chapter that cannot be read has no text; nor has any, once the book is closed. */
+    private long lettersOf(String path) {
+        try {
+            return HtmlText.letters(text(path));
+        } catch (IOException | RuntimeException unreadable) {
+            return 0;
         }
     }
 

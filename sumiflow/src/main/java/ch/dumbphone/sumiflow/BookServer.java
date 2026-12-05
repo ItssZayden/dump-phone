@@ -83,11 +83,11 @@ final class BookServer extends WebViewClient {
         return text(ReaderMime.of(path), HeadInjection.into(hyphenated(book.text(path)), EXTRA));
     }
 
-    /** Soft hyphens in words of six letters or more; one chapter at a time, as the patterns are shared. */
+    /** Soft hyphens in words of five letters or more; one chapter at a time, as the patterns are shared. */
     private String hyphenated(String html) {
         if (hyphens == null) return html;
         synchronized (hyphens) {
-            return HtmlHyphenation.soften(html, hyphens, 6);
+            return HtmlHyphenation.soften(html, hyphens, 5);
         }
     }
 

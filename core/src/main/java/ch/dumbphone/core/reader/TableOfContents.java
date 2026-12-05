@@ -129,4 +129,17 @@ public final class TableOfContents {
             href = null;
         }
     }
+
+    /** The lines of a table of contents as shown: entries under a heading are indented. */
+    public static String[] lines(List<? extends Heading> entries) {
+        String[] lines = new String[entries.size()];
+        for (int i = 0; i < lines.length; i++) lines[i] = indented(entries.get(i).depth(), entries.get(i).title());
+        return lines;
+    }
+
+    private static String indented(int depth, String title) {
+        StringBuilder line = new StringBuilder();
+        for (int i = 0; i < depth; i++) line.append("    ");
+        return line.append(title).toString();
+    }
 }

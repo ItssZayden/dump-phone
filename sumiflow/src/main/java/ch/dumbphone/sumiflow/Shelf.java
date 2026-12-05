@@ -12,14 +12,37 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 
-/** What is on the SD card: EPUB books under Books/, manga series under Manga/ (a folder, or a lone CBZ). */
+/** What is on the SD card: EPUB books and PDF documents under Books/ (its subfolders are collections), manga series under Manga/ (a folder, or a lone CBZ). */
 final class Shelf {
     private Shelf() {}
 
     static List<File> books() {
         List<File> books = new ArrayList<>();
-        for (File f : orEmpty(SumiFiles.books().listFiles())) addIf(books, f, f.getName().toLowerCase(Locale.ROOT).endsWith(".epub"));
+        addBooks(books, SumiFiles.books());
         return sorted(books);
+    }
+
+    private static void addBooks(List<File> books, File folder) {
+        for (File f : orEmpty(folder.listFiles())) {
+            if (isCollection(f)) addBooks(books, f); else addIf(books, f, isBook(f));
+        }
+    }
+
+    private static boolean isBook(File f) {
+        return isPdf(f) || endsWith(f, ".epub");
+    }
+
+    /** A folder of books; KOReader's "Title.sdr" folders and hidden ones are not. */
+    private static boolean isCollection(File f) {
+        return f.isDirectory() && !f.getName().startsWith(".") && !f.getName().endsWith(".sdr");
+    }
+
+    static boolean isPdf(File f) {
+        return endsWith(f, ".pdf");
+    }
+
+    private static boolean endsWith(File f, String ending) {
+        return f.getName().toLowerCase(Locale.ROOT).endsWith(ending);
     }
 
     static List<File> series() {
@@ -68,7 +91,7 @@ final class Shelf {
         return Math.max(0, KoreaderSidecar.percentFinished(Streams.text(SumiFiles.koreaderSidecar(epub))));
     }
 
-    /** Title and author, kept so the shelf does not open every archive each time. */
+    /** Title and author ("PDF" for a PDF), kept so the shelf does not open every archive each time. */
     static String[] titleAndAuthor(Context context, File epub) {
         SharedPreferences cache = context.getSharedPreferences("sumiflow-books", Context.MODE_PRIVATE);
         String key = epub.getPath() + "|" + epub.lastModified();
@@ -80,11 +103,12 @@ final class Shelf {
         return known.split("\t", 2);
     }
 
-    private static String read(File epub) {
-        try (EpubBook book = EpubBook.open(epub)) {
-            return book.pack.title + "\t" + book.pack.author;
+    private static String read(File book) {
+        if (isPdf(book)) return displayName(book) + "\tPDF";
+        try (EpubBook epub = EpubBook.open(book)) {
+            return epub.pack.title + "\t" + epub.pack.author;
         } catch (Exception unreadable) {
-            return epub.getName().replaceAll("\\.epub$", "") + "\t";
+            return displayName(book) + "\t";
         }
     }
 
@@ -93,9 +117,9 @@ final class Shelf {
         return files;
     }
 
-    /** A series or chapter name as shown: without its ".cbz". */
-    static String displayName(File seriesOrChapter) {
-        return seriesOrChapter.getName().replaceAll("(?i)\\.cbz$", "");
+    /** A file's name as shown: without its ".cbz", ".epub" or ".pdf". */
+    static String displayName(File file) {
+        return file.getName().replaceAll("(?i)\\.(cbz|epub|pdf)$", "");
     }
 
     /** listFiles() and list() answer null for a missing folder. */

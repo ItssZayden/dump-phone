@@ -1,5 +1,6 @@
 package ch.dumbphone.core.reader;
 
+import ch.dumbphone.core.Lists;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -13,24 +14,23 @@ public final class Bookmarks {
         List<Bookmark> next = new ArrayList<>();
         for (Bookmark m : marks) addIfElsewhere(next, m, mark.at);
         next.add(mark);
-        Collections.sort(next, (a, b) -> compare(a.at, b.at));
+        Collections.sort(next, (a, b) -> BookPosition.compare(a.at, b.at));
         return next;
     }
 
     private static void addIfElsewhere(List<Bookmark> next, Bookmark m, BookPosition at) {
-        if (compare(m.at, at) != 0) next.add(m);
+        if (BookPosition.compare(m.at, at) != 0) next.add(m);
     }
 
-    private static int compare(BookPosition a, BookPosition b) {
-        int byChapter = Integer.compare(a.chapter, b.chapter);
-        return byChapter != 0 ? byChapter : Double.compare(a.fraction, b.fraction);
+    /** Where the bookmark at exactly {@code at} is in the list, or -1. */
+    public static int indexAt(List<Bookmark> marks, BookPosition at) {
+        for (int i = 0; i < marks.size(); i++) if (BookPosition.compare(marks.get(i).at, at) == 0) return i;
+        return -1;
     }
 
     /** A new list without the bookmark at {@code index}. */
     public static List<Bookmark> remove(List<Bookmark> marks, int index) {
-        List<Bookmark> next = new ArrayList<>(marks);
-        next.remove(index);
-        return next;
+        return Lists.without(marks, index);
     }
 
     public static String encode(List<Bookmark> marks) {

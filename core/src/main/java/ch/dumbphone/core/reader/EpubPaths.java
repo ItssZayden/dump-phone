@@ -34,6 +34,12 @@ public final class EpubPaths {
         else if (!part.isEmpty() && !part.equals(".")) parts.addLast(part);
     }
 
+    /** The element {@code href} names after its "#", decoded; "" when it names none. */
+    public static String anchor(String href) {
+        int hash = href.indexOf('#');
+        return hash < 0 ? "" : decode(href.substring(hash + 1));
+    }
+
     private static String stripAnchor(String href) {
         int hash = href.indexOf('#');
         return hash < 0 ? href : href.substring(0, hash);

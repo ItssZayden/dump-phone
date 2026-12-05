@@ -48,7 +48,7 @@ public class ShowActivity extends ThemedActivity {
         show = new Subscription(getIntent().getStringExtra(EXTRA_TITLE), getIntent().getStringExtra(EXTRA_URL));
         exitWith(Slides.FROM_LEFT, Slides.TO_RIGHT);
         LinearLayout page = Ui.scrollingPage(this);
-        page.addView(backButton());
+        page.addView(BackButton.make(this, 14, 0));
         TextView title = Ui.largeTitle(this, show.title);
         title.setTextSize(28);
         page.addView(title);
@@ -75,13 +75,6 @@ public class ShowActivity extends ThemedActivity {
 
     @Override protected boolean onSwipe(Swipe swipe) {
         return closeOn(swipe, Swipe.RIGHT);
-    }
-
-    private View backButton() {
-        TextView back = Ui.text(this, "‹  Onde", 17, Font.REGULAR, Palette.ACCENT);
-        back.setPadding(0, Ui.dp(this, 14), Ui.dp(this, 16), 0);
-        back.setOnClickListener(v -> finish());
-        return back;
     }
 
     private void render(List<FeedItem> items) {

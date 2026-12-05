@@ -135,7 +135,7 @@ public class PlayerActivity extends ThemedActivity {
         LinearLayout root = Ui.column(this);
         int side = Ui.dp(this, 24);
         root.setPadding(side, Ui.dp(this, 14), side, Ui.dp(this, 16));
-        root.addView(backButton());
+        root.addView(BackButton.make(this, 8, 8));
         root.addView(Ui.gap(this, 10));
         coverPx = coverSize(side);
         root.addView(cover(), new LinearLayout.LayoutParams(-1, coverPx));
@@ -154,13 +154,6 @@ public class PlayerActivity extends ThemedActivity {
     private int coverSize(int sidePadding) {
         int width = getResources().getDisplayMetrics().widthPixels - 2 * sidePadding;
         return (int) (width * 0.72f);
-    }
-
-    private View backButton() {
-        TextView back = Ui.text(this, "‹  Onde", 17, Font.REGULAR, Palette.ACCENT);
-        back.setPadding(0, Ui.dp(this, 8), Ui.dp(this, 16), Ui.dp(this, 8));
-        back.setOnClickListener(v -> finish());
-        return back;
     }
 
     /** The file's own picture when it has one, else the title set in type. */

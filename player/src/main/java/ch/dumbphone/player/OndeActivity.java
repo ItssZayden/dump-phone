@@ -18,12 +18,11 @@ import ch.dumbphone.core.player.Episode;
 import ch.dumbphone.core.player.Listened;
 import ch.dumbphone.core.player.Position;
 import ch.dumbphone.core.podcast.Subscription;
-import ch.dumbphone.journal.JournalPage;
 import ch.dumbphone.sumiflow.LibraryPage;
 import ch.dumbphone.ui.Async;
 import ch.dumbphone.ui.Font;
 import ch.dumbphone.ui.Palette;
-import ch.dumbphone.ui.ProgressLine;
+import ch.dumbphone.ui.ShelfCard;
 import ch.dumbphone.ui.Slides;
 import ch.dumbphone.ui.Tabs;
 import ch.dumbphone.ui.ThemedActivity;
@@ -39,7 +38,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Onde, right of home: "Lecture" holds SumiFlow's shelves (books, manga) and the reading journal;
+ * Onde, right of home: "Lecture" holds SumiFlow's shelves (books, manga);
  * "Écoute" holds the audiobooks, the podcasts (which Onde follows, refreshes and downloads) and music.
  */
 public class OndeActivity extends ThemedActivity {
@@ -57,7 +56,7 @@ public class OndeActivity extends ThemedActivity {
 
     /** What each Écoute tab shows: Livres, Podcasts, Musique. */
     private final List<Runnable> sections = new ArrayList<>();
-    /** What each Lecture tab shows: Livres, Manga, Journal. */
+    /** What each Lecture tab shows: Livres, Manga. The reading journal is in the statistics, from home. */
     private final List<Runnable> readingSections = new ArrayList<>();
     private Tabs reading;
     private Positions positions;
@@ -77,16 +76,15 @@ public class OndeActivity extends ThemedActivity {
         sections.add(this::showMusic);
         readingSections.add(() -> new LibraryPage(this, content).showBooks());
         readingSections.add(() -> new LibraryPage(this, content).showManga());
-        readingSections.add(() -> new JournalPage(this, content).show());
         exitWith(Slides.FROM_RIGHT, Slides.TO_LEFT);
         LinearLayout page = Ui.scrollingPage(this);
         page.addView(Ui.largeTitle(this, "Onde"));
         mode = Tabs.of(this, this::render, "Lecture", "Écoute");
         page.addView(mode, Ui.matchWidth());
         page.addView(Ui.gap(this, 10));
-        reading = Tabs.of(this, this::showReading, "Livres", "Manga", "Journal");
+        reading = Tabs.of(this, this::showReading, "Livres", "Manga");
         page.addView(reading, Ui.matchWidth());
-        listening = Tabs.of(this, this::showListening, "Livres", "Podcasts", "Musique");
+        listening = Tabs.of(this, this::showListening, "Livres audio", "Podcasts", "Musique");
         page.addView(listening, Ui.matchWidth());
         page.addView(Ui.gap(this, 18));
         content = Ui.column(this);
@@ -164,7 +162,9 @@ public class OndeActivity extends ThemedActivity {
     }
 
     private void showBooks() {
-        renderShelf(shelves.books, "Bibliothèque", "Copiez des livres audio dans Music/Livres audio, un dossier par livre.");
+        if (shelves.books.isEmpty()) content.addView(Ui.text(this, "Copiez des livres audio dans Music/Livres audio, un "
+                + "dossier par livre ; un dossier de livres fait une collection.", 17, Font.REGULAR, Palette.SECONDARY));
+        else new AudioShelf(this, positions, shelves.books).show(content);
     }
 
     /** Albums and artists open their own screens; below, every song A to Z. */
@@ -238,13 +238,7 @@ public class OndeActivity extends ThemedActivity {
     }
 
     private TextView actionButton(String label, View.OnClickListener action) {
-        TextView button = Ui.text(this, label, 15, Font.MEDIUM, Palette.ACCENT);
-        button.setGravity(android.view.Gravity.CENTER);
-        int pad = Ui.dp(this, 14);
-        button.setPadding(pad, pad, pad, pad);
-        button.setBackground(Ui.card(this));
-        button.setOnClickListener(action);
-        return button;
+        return Ui.actionButton(this, label, action);
     }
 
     private void askFeedAddress() {
@@ -317,31 +311,9 @@ public class OndeActivity extends ThemedActivity {
 
     private View card(final Audiobook book, final String path) {
         Position at = positions.of(book);
-        LinearLayout card = Ui.column(this);
-        card.setBackground(Ui.card(this));
-        int pad = Ui.dp(this, 18);
-        card.setPadding(pad, pad, pad, pad);
-        card.addView(Ui.text(this, book.author.toUpperCase(Locale.FRENCH), 12, Font.MEDIUM, Palette.ACCENT));
-        card.addView(Ui.gap(this, 6));
-        card.addView(Ui.text(this, book.name, 20, Font.BOLD, Palette.LABEL));
-        card.addView(Ui.gap(this, 16));
-        ProgressLine line = new ProgressLine(this);
-        line.setProgress(book.progress(at));
-        card.addView(line, Ui.matchWidth());
-        card.addView(Ui.gap(this, 8));
-        card.addView(footer(book, at), Ui.matchWidth());
-        card.setOnClickListener(v -> startActivity(new Intent(this, PlayerActivity.class)
-                .putExtra(PlayerActivity.EXTRA_PATH, path)));
-        return card;
-    }
-
-    private View footer(Audiobook book, Position at) {
-        LinearLayout footer = new LinearLayout(this);
-        footer.addView(Ui.text(this, footerLeft(book), 13, Font.MEDIUM, Palette.SECONDARY),
-                new LinearLayout.LayoutParams(0, -2, 1f));
-        footer.addView(Ui.text(this, Durations.human(book.remainingMs(at) / 1000) + " restantes", 13,
-                Font.MEDIUM, Palette.SECONDARY));
-        return footer;
+        return ShelfCard.make(this, book.author, book.name, book.progress(at), footerLeft(book),
+                Durations.human(book.remainingMs(at) / 1000) + " restantes",
+                v -> startActivity(new Intent(this, PlayerActivity.class).putExtra(PlayerActivity.EXTRA_PATH, path)));
     }
 
     /** Books show their chapter count; episodes show their download date, and whether they were heard. */

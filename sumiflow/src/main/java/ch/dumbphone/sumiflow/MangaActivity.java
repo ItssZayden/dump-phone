@@ -6,7 +6,6 @@ import android.content.Intent;
 import android.graphics.Bitmap;
 import android.os.Bundle;
 import android.view.Gravity;
-import android.view.KeyEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.AbsListView;
@@ -22,8 +21,8 @@ import ch.dumbphone.core.reader.TapZone;
 import ch.dumbphone.ui.Async;
 import ch.dumbphone.ui.Font;
 import ch.dumbphone.ui.Palette;
-import ch.dumbphone.ui.ThemedActivity;
 import ch.dumbphone.ui.Ui;
+import java.io.Closeable;
 import java.io.File;
 import java.io.IOException;
 import java.util.List;
@@ -32,15 +31,9 @@ import java.util.List;
  * Reads a manga series, full screen: page by page from right to left (tap or swipe; double tap to zoom),
  * or as one long vertical strip. The mode is kept per series; the menu opens with a tap in the middle.
  */
-public class MangaActivity extends ThemedActivity {
+public class MangaActivity extends ReaderActivity {
     static final String EXTRA_SERIES = "series";
 
-    /** Right to left: the left side and a swipe to the right go forward; not while zoomed or scrolling. */
-    private final TurnControls controls = new TurnControls(this::previous, this::next, this::showMenu, Swipe.RIGHT,
-            () -> this.pageView.turnsPages());
-    private final ReadingClock clock = new ReadingClock();
-    private ReaderStore store;
-    private String key;
     private List<File> chapters;
     private MangaMode mode;
     private PageSource source;
@@ -107,13 +100,7 @@ public class MangaActivity extends ThemedActivity {
 
     private void showPages() {
         holder.addView(pageView, new FrameLayout.LayoutParams(-1, -1));
-        indicator = Ui.text(this, "", 12, Font.MEDIUM, Palette.SECONDARY);
-        indicator.setBackground(Ui.rounded(Palette.CARD, Ui.dp(this, 10)));
-        int pad = Ui.dp(this, 6);
-        indicator.setPadding(2 * pad, pad, 2 * pad, pad);
-        FrameLayout.LayoutParams place = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-        place.bottomMargin = pad;
-        holder.addView(indicator, place);
+        indicator = PageBadge.add(this, holder);
         showPage(at.page);
     }
 
@@ -131,7 +118,7 @@ public class MangaActivity extends ThemedActivity {
 
     /** The page shown changes: the time on the last one is logged, the new place is saved. */
     private void moveTo(int index) {
-        clock.stop(key, store.progress(key));
+        logReading();
         at = new MangaPosition(at.chapter, index);
         store.savePosition(key, at.encode(), at.progress(count, chapters.size()));
     }
@@ -155,7 +142,7 @@ public class MangaActivity extends ThemedActivity {
         list.addFooterView(stripEnd(), null, false);
         list.setAdapter(new ScrollPages(this, strip, width, heights));
         list.setSelection(at.page);
-        list.setOnItemClickListener((parent, view, position, id) -> showMenu());
+        list.setOnItemClickListener((parent, view, position, id) -> menu());
         list.setOnScrollListener(new AbsListView.OnScrollListener() {
             @Override public void onScrollStateChanged(AbsListView view, int state) {
                 // only the first page in view matters
@@ -188,11 +175,11 @@ public class MangaActivity extends ThemedActivity {
         return getResources().getDisplayMetrics().widthPixels;
     }
 
-    private void next() {
+    @Override protected void next() {
         go(at.next(count, chapters.size()));
     }
 
-    private void previous() {
+    @Override protected void previous() {
         go(at.previous());
     }
 
@@ -204,16 +191,9 @@ public class MangaActivity extends ThemedActivity {
         if (target.chapter == at.chapter) showPage(target.page); else openChapter(target);
     }
 
-    private void showMenu() {
-        new AlertDialog.Builder(this, Palette.dialogTheme())
-                .setItems(new String[] {"Lire en : " + mode.other().label, "Chapitres", "Fermer la série"},
-                        (d, which) -> menuChoice(which))
-                .show();
-    }
-
-    private void menuChoice(int which) {
-        Runnable[] actions = {this::switchMode, this::chooseChapter, this::finish};
-        actions[which].run();
+    @Override protected void menu() {
+        BookDialogs.menu(this, new String[] {"Lire en : " + mode.other().label, "Chapitres", "Fermer la série"},
+                this::switchMode, this::chooseChapter, this::finish);
     }
 
     private void switchMode() {
@@ -234,25 +214,16 @@ public class MangaActivity extends ThemedActivity {
                 .show();
     }
 
-    @Override protected boolean onSwipe(Swipe swipe) {
-        return controls.swipe(swipe);
+    /** Right to left: the left side and a swipe to the right go forward; not while zoomed or scrolling. */
+    @Override protected Swipe forwardSwipe() {
+        return Swipe.RIGHT;
     }
 
-    @Override public boolean onKeyDown(int code, KeyEvent event) {
-        return controls.key(code) || super.onKeyDown(code, event);
+    @Override protected boolean canTurn() {
+        return pageView.turnsPages();
     }
 
-    @Override protected void onShow() {
-        clock.restart();
-    }
-
-    @Override protected void onPause() {
-        clock.stop(key, store.progress(key));
-        super.onPause();
-    }
-
-    @Override protected void onDestroy() {
-        SumiFiles.close(source);
-        super.onDestroy();
+    @Override protected Closeable opened() {
+        return source;
     }
 }

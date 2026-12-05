@@ -4,5 +4,6 @@
     <application>
         <activity android:name="ch.dumbphone.sumiflow.BookActivity" android:screenOrientation="portrait" />
         <activity android:name="ch.dumbphone.sumiflow.MangaActivity" android:screenOrientation="portrait" />
+        <activity android:name="ch.dumbphone.sumiflow.PdfActivity" android:screenOrientation="portrait" />
     </application>
 </manifest>

@@ -17,8 +17,35 @@ public class FirstRunTest {
     private static final AppEntry CLOCK = new AppEntry("Horloge", "com.sec.clock", "Main");
     private static final List<AppEntry> INSTALLED = Arrays.asList(CLOCK, BROWSER, PLAYER, KOREADER);
 
+    private static final AppEntry MARKOR = new AppEntry("Markor", "net.gsantner.markor", "Main");
+
     @Test public void pinsFollowThePreferredOrderAndSkipMissingApps() {
-        assertEquals(Arrays.asList(KOREADER.key(), PLAYER.key()), FirstRun.pins(INSTALLED));
+        assertEquals(Collections.singletonList(PLAYER.key()), FirstRun.pins(INSTALLED));
+        assertEquals(Arrays.asList(PLAYER.key(), MARKOR.key()), FirstRun.pins(Arrays.asList(MARKOR, KOREADER, PLAYER)));
+    }
+
+    @Test public void koreaderIsTheReaderOndeReplaces() {
+        assertEquals(new HashSet<>(Collections.singletonList(KOREADER.key())), FirstRun.koreader(INSTALLED));
+    }
+
+    @Test public void koreadersPinGoesToOndeInItsPlace() {
+        List<String> pins = Arrays.asList(CLOCK.key(), KOREADER.key(), BROWSER.key());
+        assertEquals(Arrays.asList(CLOCK.key(), PLAYER.key(), BROWSER.key()), FirstRun.ondeForKoreader(pins, INSTALLED));
+    }
+
+    @Test public void koreadersPinIsDroppedWhenOndeIsPinnedAlready() {
+        List<String> pins = Arrays.asList(KOREADER.key(), CLOCK.key(), PLAYER.key());
+        assertEquals(Arrays.asList(CLOCK.key(), PLAYER.key()), FirstRun.ondeForKoreader(pins, INSTALLED));
+    }
+
+    @Test public void koreadersPinIsDroppedWithoutOnde() {
+        List<String> pins = Arrays.asList(KOREADER.key(), CLOCK.key());
+        assertEquals(Collections.singletonList(CLOCK.key()), FirstRun.ondeForKoreader(pins, Arrays.asList(CLOCK, KOREADER)));
+    }
+
+    @Test public void pinsWithoutKoreaderStayAsTheUserChose() {
+        List<String> pins = Arrays.asList(CLOCK.key(), BROWSER.key());
+        assertEquals(pins, FirstRun.ondeForKoreader(pins, INSTALLED));
     }
 
     @Test public void distractingAppsStartHidden() {

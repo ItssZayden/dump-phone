@@ -14,9 +14,15 @@ public final class BookPosition {
         return chapter + ":" + fraction;
     }
 
+    /** Reading order: by chapter, then by how far into it. */
+    public static int compare(BookPosition a, BookPosition b) {
+        int byChapter = Integer.compare(a.chapter, b.chapter);
+        return byChapter != 0 ? byChapter : Double.compare(a.fraction, b.fraction);
+    }
+
     /** Unreadable or missing: the start of the book. */
     public static BookPosition decode(String stored) {
-        String[] parts = stored == null ? new String[0] : stored.split(":");
+        String[] parts = String.valueOf(stored).split(":");
         if (parts.length != 2) return new BookPosition(0, 0);
         return new BookPosition(number(parts[0]), fraction(parts[1]));
     }
@@ -35,6 +41,23 @@ public final class BookPosition {
         } catch (NumberFormatException e) {
             return 0;
         }
+    }
+
+    /** More chapters than this make no marks: the line would be marks only. */
+    public static final int MOST_MARKS = 50;
+
+    /** Where each chapter after the first starts, as a share of the book, for the marks on the progress line. */
+    public static double[] marks(long[] sizes) {
+        long total = 0;
+        for (long s : sizes) total += s;
+        if (total == 0 || sizes.length - 1 > MOST_MARKS) return new double[0];
+        double[] marks = new double[sizes.length - 1];
+        long before = 0;
+        for (int i = 1; i < sizes.length; i++) {
+            before += sizes[i - 1];
+            marks[i - 1] = before / (double) total;
+        }
+        return marks;
     }
 
     /** Share of the whole book read, chapters weighed by their size. */
