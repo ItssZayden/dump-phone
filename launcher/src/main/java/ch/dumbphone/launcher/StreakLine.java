@@ -7,6 +7,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import ch.dumbphone.core.journal.HomeStats;
 import ch.dumbphone.journal.JournalData;
+import ch.dumbphone.learn.LearnStore;
 import ch.dumbphone.ui.Async;
 import ch.dumbphone.ui.FlameView;
 import ch.dumbphone.ui.Font;
@@ -15,8 +16,8 @@ import ch.dumbphone.ui.ProgressLine;
 import ch.dumbphone.ui.Ui;
 
 /**
- * The home screen's line about reading: the streak with its flame, today's minutes against the daily goal,
- * and a thin bar that fills with the goal. A tap opens Onde, where the journal is.
+ * The home screen's line about the game: the streak with its flame, today's reading and cards against their daily
+ * goals, and a thin bar that fills with the nearest goal. A tap opens the statistics.
  */
 final class StreakLine extends LinearLayout {
     private final Activity activity;
@@ -51,9 +52,10 @@ final class StreakLine extends LinearLayout {
         return row;
     }
 
-    /** Reads the journal off the main thread; the line keeps what it showed until the answer comes. */
+    /** Brings the game up to date off the main thread; the line keeps what it showed until the answer comes. */
     void refresh() {
-        Async.load(() -> HomeStats.of(JournalData.summary(activity), JournalData.goalMinutes(activity)), this::show);
+        Async.load(() -> HomeStats.of(LearnStore.game(activity), LearnStore.today(), LearnStore.goal(),
+                JournalData.goalMinutes(activity)), this::show);
     }
 
     private void show(HomeStats stats) {

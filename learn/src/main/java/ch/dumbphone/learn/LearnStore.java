@@ -1,13 +1,17 @@
 package ch.dumbphone.learn;
 
+import android.content.Context;
 import android.os.Environment;
 import ch.dumbphone.core.Days;
+import ch.dumbphone.core.journal.JournalSummary;
 import ch.dumbphone.core.learn.Card;
 import ch.dumbphone.core.learn.CardState;
 import ch.dumbphone.core.learn.DeckStates;
 import ch.dumbphone.core.learn.DeckText;
+import ch.dumbphone.core.learn.Grade;
 import ch.dumbphone.core.learn.LearnProgress;
 import ch.dumbphone.core.player.NaturalOrder;
+import ch.dumbphone.journal.JournalData;
 import ch.dumbphone.ui.Streams;
 import java.io.File;
 import java.io.FileOutputStream;
@@ -26,7 +30,7 @@ import java.util.TimeZone;
  * reader may also write or copy there (.tsv, .csv, .txt). What the cards remember and the game's progress are
  * under Apprendre/.suivi, so they survive a reinstall.
  */
-final class LearnStore {
+public final class LearnStore {
     /** New cards shown a day in each deck, besides those due. */
     static final int NEW_A_DAY = 10;
     static final int[] GOALS = {10, 20, 30, 50};
@@ -127,17 +131,37 @@ final class LearnStore {
         saveCards(deck, cards);
     }
 
-    /** The game's progress, with the days missed since last time covered by freezes when they can be. */
+    /** The game's progress as kept, for a session: the reading and the missed days were taken in by {@link #game}. */
     static LearnProgress progress() {
-        return LearnProgress.parse(Streams.text(kept("progres.tsv"))).settled(today());
+        return LearnProgress.parse(Streams.text(kept("progres.tsv")));
+    }
+
+    /**
+     * The game's progress brought up to date, then kept: first what the reading journal says (the minutes read
+     * earn points and may reach a day), then the days missed since last time, covered by freezes when they can be.
+     * In this order, so that a day read is never taken as missed. Off the main thread: the journal may be read.
+     */
+    public static LearnProgress game(Context context) {
+        JournalSummary journal = JournalData.summary(context);
+        Map<Long, Long> read = journal == null ? Collections.<Long, Long>emptyMap() : journal.secondsPerDay;
+        LearnProgress game = progress().read(read, JournalData.goalMinutes(context)).settled(today());
+        saveProgress(game);
+        return game;
     }
 
     static void saveProgress(LearnProgress progress) {
         write(kept("progres.tsv"), progress.format());
     }
 
+    /** A right answer, in a lesson or a game, counts for the day like a card known; it is saved at once. */
+    static LearnProgress knew(LearnProgress progress) {
+        LearnProgress next = progress.answered(today(), Grade.GOOD, goal());
+        saveProgress(next);
+        return next;
+    }
+
     /** Cards to know a day for the flame to burn. */
-    static int goal() {
+    public static int goal() {
         String kept = Streams.text(LearnStore.kept("objectif")).trim();
         return kept.matches("[0-9]{1,3}") ? Integer.parseInt(kept) : USUAL_GOAL;
     }
@@ -146,7 +170,7 @@ final class LearnStore {
         write(kept("objectif"), String.valueOf(cards));
     }
 
-    static long today() {
+    public static long today() {
         long now = System.currentTimeMillis();
         return Days.localDay(now / 1000, TimeZone.getDefault().getOffset(now) / 1000);
     }

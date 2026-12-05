@@ -4,6 +4,9 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import java.util.Collections;
+import java.util.Map;
+import java.util.TreeMap;
 import org.junit.Test;
 
 public class ProgressTest {
@@ -14,6 +17,10 @@ public class ProgressTest {
         LearnProgress next = progress;
         for (int i = 0; i < times; i++) next = next.answered(day, Grade.GOOD, GOAL);
         return next;
+    }
+
+    private static Map<Long, Long> seconds(long day, long seconds) {
+        return Collections.singletonMap(day, seconds);
     }
 
     // --- points and the day's count
@@ -158,5 +165,86 @@ public class ProgressTest {
         LearnProgress p = LearnProgress.parse("n'importe quoi\njour\tx\ty\tz\n\npoints\tbeaucoup\n");
         assertEquals(0, p.points);
         assertEquals(0, p.streak(T));
+    }
+
+    // --- reading: one game with the cards
+
+    @Test public void aMinuteReadEarnsAsMuchAsACardKnown() {
+        LearnProgress p = LearnProgress.EMPTY.read(seconds(T, 300), 20);
+        assertEquals(50, p.points);
+        assertEquals(5, p.minutes(T));
+        assertEquals(0, p.minutes(T - 1));
+        assertFalse(p.lit(T));
+    }
+
+    @Test public void lessThanAMinuteEarnsNothing() {
+        LearnProgress p = LearnProgress.EMPTY.read(seconds(T, 59), 20);
+        assertEquals(0, p.points);
+        assertEquals(0, p.minutes(T));
+    }
+
+    @Test public void readingTheSameDayAgainEarnsOnlyTheNewMinutes() {
+        LearnProgress p = LearnProgress.EMPTY.read(seconds(T, 300), 20).read(seconds(T, 600), 20);
+        assertEquals(100, p.points);
+        assertEquals(100, p.read(seconds(T, 600), 20).points);
+        assertEquals(100, p.read(seconds(T, 300), 20).points);
+        assertEquals(10, p.read(seconds(T, 300), 20).minutes(T));
+    }
+
+    @Test public void theReadingGoalAloneLightsTheDay() {
+        LearnProgress p = LearnProgress.EMPTY.read(seconds(T, 1200), 20);
+        assertTrue(p.lit(T));
+        assertEquals(1, p.streak(T));
+        assertFalse(LearnProgress.EMPTY.read(seconds(T, 1199), 20).lit(T));
+    }
+
+    @Test public void aDayCountsByReadingOrByCards() {
+        LearnProgress p = good(LearnProgress.EMPTY, T - 1, GOAL).read(seconds(T, 1200), 20);
+        assertEquals(2, p.streak(T));
+    }
+
+    @Test public void manyDaysOfReadingAreTakenAtOnce() {
+        Map<Long, Long> days = new TreeMap<>();
+        days.put(T - 1, 1200L);
+        days.put(T, 60L);
+        LearnProgress p = LearnProgress.EMPTY.read(days, 20);
+        assertEquals(210, p.points);
+        assertEquals(1, p.streak(T));
+    }
+
+    @Test public void aReadDayStaysReachedWhenTheReadingGoalIsRaisedAndIsReachedWhenItIsLowered() {
+        assertTrue(LearnProgress.EMPTY.read(seconds(T, 1200), 20).read(seconds(T, 1200), 30).lit(T));
+        assertTrue(LearnProgress.EMPTY.read(seconds(T, 600), 20).read(seconds(T, 600), 10).lit(T));
+    }
+
+    @Test public void readingEarnsFreezesLikeCards() {
+        assertEquals(0, LearnProgress.EMPTY.read(seconds(T, 49 * 60), 20).freezes);
+        assertEquals(1, LearnProgress.EMPTY.read(seconds(T, 50 * 60), 20).freezes);
+        assertEquals(1, good(LearnProgress.EMPTY, T, 49).read(seconds(T, 60), 20).freezes);
+    }
+
+    @Test public void theMinutesReadAndTheDaysReachedByReadingAreKeptAsText() {
+        LearnProgress p = LearnProgress.EMPTY.read(seconds(T, 1200), 20);
+        assertEquals("points\t200\ngels\t0\njour\t" + T + "\t0\t1\nlu\t" + T + "\t20\n", p.format());
+        LearnProgress back = LearnProgress.parse(p.format());
+        assertTrue(back.lit(T));
+        assertEquals(20, back.minutes(T));
+        assertEquals(200, back.read(seconds(T, 1200), 20).points);
+    }
+
+    // --- for the statistics
+
+    @Test public void theBestStreakIsTheLongestRunEverWithFrozenDaysJoiningIt() {
+        LearnProgress p = LearnProgress.parse("jour\t" + (T - 9) + "\t2\t1\njour\t" + (T - 8) + "\t2\t1\n"
+                + "jour\t" + (T - 5) + "\t2\t1\ngel\t" + (T - 4) + "\njour\t" + (T - 3) + "\t2\t1\n"
+                + "jour\t" + (T - 2) + "\t2\t1\njour\t" + T + "\t2\t1\n");
+        assertEquals(3, p.best());
+        assertEquals(1, p.streak(T));
+        assertEquals(0, LearnProgress.EMPTY.best());
+    }
+
+    @Test public void theCardsKnownAddUpOverAllDays() {
+        assertEquals(5, good(good(LearnProgress.EMPTY, T - 3, 2), T, 3).cardsKnown());
+        assertEquals(0, LearnProgress.EMPTY.cardsKnown());
     }
 }

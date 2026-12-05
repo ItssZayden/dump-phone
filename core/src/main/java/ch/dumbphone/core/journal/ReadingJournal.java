@@ -6,7 +6,9 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -22,7 +24,9 @@ public final class ReadingJournal {
                                            int offsetSeconds) {
         long today = Days.localDay(nowEpochSeconds, offsetSeconds);
         Map<Long, Long> secondsPerDay = new HashMap<>();
+        long total = 0;
         for (PageRead r : reads) {
+            total += r.durationSeconds;
             long day = Days.localDay(r.startEpochSeconds, offsetSeconds);
             secondsPerDay.put(day, valueOr0(secondsPerDay.get(day)) + r.durationSeconds);
         }
@@ -32,26 +36,19 @@ public final class ReadingJournal {
             week[i] = valueOr0(secondsPerDay.get(today - (WEEK - 1) + i));
             weekTotal += week[i];
         }
-        return new JournalSummary(week[WEEK - 1], weekTotal, streak(secondsPerDay.keySet(), today), week,
-                bookStats(books, reads));
+        return new JournalSummary(week[WEEK - 1], weekTotal, total, week,
+                bookStats(books, reads), secondsPerDay);
     }
 
-    private static int streak(Set<Long> daysWithReading, long today) {
-        long day = daysWithReading.contains(today) ? today : today - 1;
-        int count = 0;
-        while (daysWithReading.contains(day)) {
-            count++;
-            day--;
-        }
-        return count;
-    }
-
+    /** One line per book, though it was read in both readers; then those shown, the last read first. */
     private static List<BookStat> bookStats(List<Book> books, List<PageRead> reads) {
-        List<BookStat> stats = new ArrayList<>();
+        Map<String, BookStat> same = new LinkedHashMap<>();
         for (Book book : books) {
             BookStat stat = statFor(book, reads);
-            if (isShown(stat)) stats.add(stat);
+            if (stat != null) same.put(key(book), merged(same.get(key(book)), stat));
         }
+        List<BookStat> stats = new ArrayList<>();
+        for (BookStat stat : same.values()) if (isShown(stat)) stats.add(stat);
         Collections.sort(stats, new Comparator<BookStat>() {
             @Override public int compare(BookStat a, BookStat b) {
                 return Long.compare(b.lastRead, a.lastRead);
@@ -60,9 +57,21 @@ public final class ReadingJournal {
         return stats;
     }
 
+    /** A book is the same in both readers when its title and authors are, capitals and spaces aside. */
+    private static String key(Book book) {
+        return (book.title.trim() + "\n" + book.authors.trim()).toLowerCase(Locale.ROOT);
+    }
+
+    /** The time of both, and how far the one read last says the book is. */
+    private static BookStat merged(BookStat known, BookStat stat) {
+        if (known == null) return stat;
+        BookStat last = known.lastRead >= stat.lastRead ? known : stat;
+        return new BookStat(last.book, known.seconds + stat.seconds, last.progress, last.lastRead);
+    }
+
     /** KOReader's own guide and books barely opened (under a minute) are not listed. */
     private static boolean isShown(BookStat stat) {
-        return stat != null && stat.seconds >= MIN_SECONDS && !stat.book.title.startsWith(GUIDE);
+        return stat.seconds >= MIN_SECONDS && !stat.book.title.startsWith(GUIDE);
     }
 
     private static BookStat statFor(Book book, List<PageRead> reads) {

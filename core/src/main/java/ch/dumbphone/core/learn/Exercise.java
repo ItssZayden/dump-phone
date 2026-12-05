@@ -45,11 +45,11 @@ public final class Exercise {
         return new Exercise(Kind.GAP, phrase, holed(phrase.back, missing), shuffled(choices, random), missing);
     }
 
-    private static List<String> first(List<String> words, int most) {
+    static <T> List<T> first(List<T> words, int most) {
         return words.subList(0, Math.min(most, words.size()));
     }
 
-    private static List<String> shuffled(List<String> words, Random random) {
+    static <T> List<T> shuffled(List<T> words, Random random) {
         Collections.shuffle(words, random);
         return words;
     }

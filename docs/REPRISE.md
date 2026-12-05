@@ -13,7 +13,7 @@ Un Galaxy S4 mini (GT-I9195, **Android 4.4.2, API 19**, wifi seulement) transfor
 pour lire et écouter. Deux apps Android écrites à la main, sans AndroidX :
 
 - **Accueil** (`launcher`) : écran d'accueil (citation, apps épinglées, carte « en cours de lecture »).
-- **Onde** (`player`) : onglet **Lecture** = SumiFlow (Livres | Manga | Journal) ; onglet **Écoute** = livres audio,
+- **Onde** (`player`) : onglet **Lecture** = SumiFlow (Livres | Manga) ; onglet **Écoute** = livres audio,
   podcasts, musique.
 
 Modules : `core` (Java pur, toute la logique, testée), `ui` (look partagé), `journal`, `sumiflow` (la liseuse),
@@ -160,4 +160,59 @@ Le dernier commit (e6010c3, export des surlignages) n'est peut-être pas poussé
 - Dans Git Bash, les heredocs perdent parfois les barres obliques inverses (backslashes) : pour du Java avec des expressions régulières ou des
   `\n`, utilise l'outil d'écriture de fichiers plutôt que `cat <<EOF`.
 
-Rien n'est en cours. Demande-moi la suite (par exemple une des « Idées laissées », ou la fusion de la PR).
+## Travail en cours (5 décembre 2026) : grande demande en 5 étapes
+
+Une étape à la fois. Après chaque étape : tests, vérification sur le téléphone, puis l'accord de l'utilisateur.
+
+1. **Bibliothèque : fait, pas commité.** La partie « En cours » du haut (qu'on ne pouvait pas replier) est enlevée. Chaque livre
+   d'un groupe ouvert est une carte avec sa barre de progression (couleur du thème) et son pourcentage. Le groupe « En cours » est
+   ouvert par défaut, les livres ouverts en dernier en premier. Vérifié sur le téléphone (livres et livres audio).
+2. **Apprendre : fait, pas commité.** Deux onglets sous la carte du jeu : « Langues » (chaque cours avec sa leçon et sa barre de
+   progression) et « Cartes » (les paquets). L'onglet choisi est gardé tant que le lanceur vit. Un paquet a trois façons de jouer :
+   « Réviser » (répétition espacée), « Choix multiple » (`QuizActivity`, core `Choice` : 10 questions au plus, 4 réponses, une
+   erreur revient à la fin) et « Associer » (`MatchActivity`, core `Match` : 6 paires au plus). Les deux jeux ne changent pas
+   quand les cartes reviennent ; chaque bonne réponse compte pour le jour comme une carte connue (`LearnStore.knew`). Mise en page
+   commune dans `Screen`. Vérifié sur le téléphone avec un paquet de test « Essai ».
+3. **Gamification commune : fait, pas commité.** `LearnProgress` garde aussi les minutes lues par jour (lignes `lu` dans
+   `Apprendre/.suivi/progres.tsv`). `read(secondes par jour, objectif)` ne compte que les minutes nouvelles (10 points par minute,
+   comme une carte « Bien ») ; le jour est atteint par la lecture OU par les cartes. `LearnStore.game(context)` lit le journal
+   (`JournalSummary.secondsPerDay`), puis `settled` (dans cet ordre, pour ne pas geler un jour lu), et garde le résultat. L'accueil
+   (`StreakLine` + `HomeStats`) et la carte du jeu d'Apprendre l'utilisent. Le module `learn` dépend maintenant de `journal`.
+   Reste : la page Journal d'Onde montre encore l'ancienne série (un jour avec de la lecture) ; l'étape 4 la remplacera.
+4. **Écran Statistiques : fait, pas commité.** `learn/StatsActivity`, ouvert quand on touche la ligne de la série sur l'accueil.
+   Il montre : la carte du jeu (`GameCard`, partagée avec Apprendre ; toucher la ligne lecture ou cartes change cet objectif),
+   les records (core `Records` : meilleure série `LearnProgress.best()`, points, cartes connues, lecture en tout
+   `JournalSummary.totalSeconds`), les 7 derniers jours et les livres (`journal/ReadingSections`, qui remplace `JournalPage`),
+   puis les cours de langue (`Courses`, partagé avec Apprendre). L'onglet « Journal » d'Onde est enlevé, ainsi que l'ancienne
+   série de lecture (`streakDays`, `WeekBars.streakText`) et `RingView`. Onde ne dépend plus du module `journal`.
+   À voir à l'étape 5 : Sherlock Holmes apparaît deux fois dans les livres (une fois par KOReader, une fois par SumiFlow).
+5. **KOReader : comparaison faite (5 décembre 2026, copie de Candide, effacée).** Ce que KOReader fait et SumiFlow pas encore :
+   - A. notes de bas de page dans la page, liens suivis (dans SumiFlow, toucher [2] ouvre le menu), retour à la position
+     d'avant (après un lien, le sommaire ou une recherche) ;
+   - B. aller à une page ou à un pourcentage, barre pour parcourir le livre ;
+   - C. barre d'état : page x / y du livre, heure, batterie, temps restant dans le chapitre et le livre, toucher pour changer ;
+     barre de progression avec les marques des chapitres ;
+   - D. mise en page fine : espace entre les mots (SumiFlow laisse de grands trous en texte justifié), graisse de la police,
+     plus de pas pour l'interligne, les marges (haut et bas aussi) et la taille ;
+   - E. reprise précise de la position de KOReader (SumiFlow ne lit que le pourcentage, pas `last_xpointer`) ;
+   - F. « Ajouter au vocabulaire » depuis le dictionnaire (ici : vers un paquet d'Apprendre) ; Wikipédia, traduction ;
+   - G. mode nuit et luminosité dans la liseuse ; rotation ; défilement continu ; page suivante automatique ; minuteur ;
+   - H. bogue des statistiques : un livre lu dans KOReader et dans SumiFlow apparaît deux fois (Sherlock Holmes).
+
+6. **A, H et D : faits, pas commités (5 décembre 2026), vérifiés sur le téléphone avec Épictète.**
+   - H : `ReadingJournal` fait une seule ligne par livre quand le titre et les auteurs sont les mêmes (sans tenir compte des
+     majuscules et des espaces) : le temps des deux liseuses s'additionne, le progrès est celui de la dernière lecture.
+   - A : un toucher demande d'abord à la page s'il y a un lien sous le doigt (`sumiLinkAt` dans `pager.js`, avec 12 px de
+     marge autour du doigt). `BookLink` (core) trouve le chapitre et l'ancre. Un appel de note (« 12 », « [3] », « * », ou
+     `epub:type="noteref"`) ouvre la note dans une fenêtre (« Aller à la note » / « Fermer ») ; le texte vient de la page ou
+     d'un autre fichier du livre (lu par `XMLHttpRequest`). Les autres liens changent de page. `Trail` (core) garde les
+     20 dernières pages quittées (lien, sommaire, recherche, signet, surlignage) : la touche Retour y revient, et le menu
+     montre « ‹ Retour à la page quittée ». Les notes s'ouvrent dans une fenêtre, pas en bas de la page comme dans ce
+     KOReader.
+   - D : réglage « Alignement : Justifié / À gauche » (5e champ de `ReaderSettings.encode`, les anciens réglages restent
+     justifiés). « À gauche » met aussi `html body` à gauche, car beaucoup de livres justifient tout le `body`. La césure
+     française commence à 5 lettres (avant : 6). Pas fait : plus de pas d'interligne et de marges, graisse de la police
+     (le navigateur d'Android 4.4 ne sait pas limiter l'étirement des espaces comme KOReader).
+
+Idées proposées en plus : recherche dans la bibliothèque, lecture à voix haute des phrases des leçons, rappel quand la série est en
+danger, export des statistiques, mode nuit automatique.

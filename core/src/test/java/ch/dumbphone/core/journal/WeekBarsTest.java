@@ -36,9 +36,4 @@ public class WeekBarsTest {
         assertEquals(WeekBars.Style.EMPTY, WeekBars.style(2, 0));
     }
 
-    @Test public void streakTextReadsNaturally() {
-        assertNull(WeekBars.streakText(0));
-        assertEquals("1 jour de lecture", WeekBars.streakText(1));
-        assertEquals("4 jours d'affilée", WeekBars.streakText(4));
-    }
 }

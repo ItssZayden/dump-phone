@@ -12,6 +12,8 @@ import ch.dumbphone.core.Lists;
 import ch.dumbphone.core.launcher.Swipe;
 import ch.dumbphone.core.learn.Card;
 import ch.dumbphone.core.learn.CardState;
+import ch.dumbphone.core.learn.Choice;
+import ch.dumbphone.core.learn.Match;
 import ch.dumbphone.core.learn.Session;
 import ch.dumbphone.ui.Font;
 import ch.dumbphone.ui.Palette;
@@ -22,8 +24,12 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 
-/** One deck: review what waits today, add a card, change or delete one (tap it), or delete the deck. */
+/**
+ * One deck: review what waits today, or play with its cards (multiple choice, matching); add a card, change or
+ * delete one (tap it), or delete the deck.
+ */
 public class DeckActivity extends ThemedActivity {
     static final String EXTRA_DECK = "deck";
 
@@ -51,6 +57,12 @@ public class DeckActivity extends ThemedActivity {
         String waiting = Session.waiting(cards, LearnStore.states(deck), LearnStore.today());
         content.addView(Ui.actionButton(this, "Réviser  ·  " + waiting, v -> review()), Ui.matchWidth());
         content.addView(Ui.gap(this, 10));
+        content.addView(Ui.actionButton(this, "Choix multiple", v -> play(Choice.quiz(cards, new Random()).isEmpty(),
+                () -> QuizActivity.open(this, deck))), Ui.matchWidth());
+        content.addView(Ui.gap(this, 10));
+        content.addView(Ui.actionButton(this, "Associer", v -> play(Match.of(cards, new Random()).fronts.isEmpty(),
+                () -> MatchActivity.open(this, deck))), Ui.matchWidth());
+        content.addView(Ui.gap(this, 10));
         content.addView(Ui.actionButton(this, "+  Ajouter une carte", v -> addCard()), Ui.matchWidth());
         content.addView(Ui.gap(this, 24));
         content.addView(Ui.caption(this, Session.count(cards.size())));
@@ -67,6 +79,12 @@ public class DeckActivity extends ThemedActivity {
         List<Card> session = Session.today(cards, LearnStore.states(deck), LearnStore.today(), LearnStore.NEW_A_DAY);
         if (session.isEmpty()) Toast.makeText(this, "Rien à réviser aujourd'hui", Toast.LENGTH_SHORT).show();
         else ReviewActivity.open(this, deck);
+    }
+
+    /** A game needs at least two cards with different answers. */
+    private void play(boolean empty, Runnable start) {
+        if (empty) Toast.makeText(this, "Il faut au moins deux cartes aux réponses différentes", Toast.LENGTH_SHORT).show();
+        else start.run();
     }
 
     private View row(final int index) {

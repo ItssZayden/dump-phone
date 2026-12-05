@@ -4,60 +4,54 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
-import java.util.Arrays;
+import ch.dumbphone.core.learn.Grade;
+import ch.dumbphone.core.learn.LearnProgress;
 import java.util.Collections;
 import org.junit.Test;
 
 public class HomeStatsTest {
-    private static final long DAY = 86_400;
-    private static final long NOON_DAY_10 = 10 * DAY + 12 * 3600;
-    private static final Book WALDEN = new Book(1, "Walden", "Thoreau", 100);
+    private static final long T = 20_000;
 
-    private static JournalSummary summarize(PageRead... reads) {
-        return ReadingJournal.summarize(Collections.singletonList(WALDEN), Arrays.asList(reads), NOON_DAY_10, 0);
+    private static LearnProgress read(LearnProgress p, long day, long seconds) {
+        return p.read(Collections.singletonMap(day, seconds), 20);
     }
 
-    private static PageRead read(long start, int seconds) {
-        return new PageRead(WALDEN.id, 1, start, seconds);
+    private static LearnProgress cards(LearnProgress p, long day, int count) {
+        LearnProgress next = p;
+        for (int i = 0; i < count; i++) next = next.answered(day, Grade.GOOD, 20);
+        return next;
     }
 
-    @Test public void beforeAnyReadingTheFlameIsOutAndTheGoalEmpty() {
-        HomeStats home = HomeStats.of(null, 20);
+    private static HomeStats home(LearnProgress p) {
+        return HomeStats.of(p, T, 20, 20);
+    }
+
+    @Test public void beforeAnythingTheFlameIsOutAndBothGoalsEmpty() {
+        HomeStats home = home(LearnProgress.EMPTY);
         assertFalse(home.lit);
         assertEquals("Pas de série", home.streak);
-        assertEquals("0 / 20 min", home.today);
+        assertEquals("0 / 20 min  ·  0 / 20 cartes", home.today);
         assertEquals(0.0, home.goal, 1e-9);
     }
 
-    @Test public void aSingleSecondReadTodayLightsTheFlame() {
-        assertTrue(HomeStats.of(summarize(read(NOON_DAY_10 - 1, 1)), 20).lit);
+    @Test public void theBarFollowsTheGoalThatIsNearest() {
+        assertEquals(0.5, home(read(LearnProgress.EMPTY, T, 600)).goal, 1e-9);
+        assertEquals(0.75, home(cards(read(LearnProgress.EMPTY, T, 600), T, 15)).goal, 1e-9);
+        assertEquals("10 / 20 min  ·  15 / 20 cartes", home(cards(read(LearnProgress.EMPTY, T, 600), T, 15)).today);
     }
 
-    @Test public void readingTodayLightsTheFlameAndFillsTheGoal() {
-        HomeStats home = HomeStats.of(summarize(read(NOON_DAY_10 - 600, 600), read(NOON_DAY_10 - DAY, 300),
-                read(NOON_DAY_10 - 2 * DAY, 300)), 20);
-        assertTrue(home.lit);
-        assertEquals("3 jours", home.streak);
-        assertEquals("10 / 20 min", home.today);
-        assertEquals(0.5, home.goal, 1e-9);
+    @Test public void eitherGoalReachedLightsTheFlame() {
+        HomeStats byReading = home(read(LearnProgress.EMPTY, T, 1200));
+        assertTrue(byReading.lit);
+        assertEquals("Objectif atteint", byReading.today);
+        assertEquals(1.0, byReading.goal, 1e-9);
+        assertEquals("1 jour", byReading.streak);
+        assertTrue(home(cards(LearnProgress.EMPTY, T, 20)).lit);
     }
 
     @Test public void aStreakKeptYesterdayWaitsForTodayWithTheFlameOut() {
-        HomeStats home = HomeStats.of(summarize(read(NOON_DAY_10 - DAY, 300)), 20);
+        HomeStats home = home(read(read(LearnProgress.EMPTY, T - 1, 1200), T - 2, 1200));
         assertFalse(home.lit);
-        assertEquals("1 jour", home.streak);
-        assertEquals("0 / 20 min", home.today);
-    }
-
-    @Test public void aLostStreakIsSaidPlainly() {
-        HomeStats home = HomeStats.of(summarize(read(NOON_DAY_10 - 3 * DAY, 300)), 20);
-        assertFalse(home.lit);
-        assertEquals("Pas de série", home.streak);
-    }
-
-    @Test public void aReachedGoalIsSaid() {
-        HomeStats home = HomeStats.of(summarize(read(NOON_DAY_10 - 1800, 1800)), 20);
-        assertEquals("Objectif atteint", home.today);
-        assertEquals(1.0, home.goal, 1e-9);
+        assertEquals("2 jours", home.streak);
     }
 }

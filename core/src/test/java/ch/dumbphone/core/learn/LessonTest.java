@@ -46,6 +46,19 @@ public class LessonTest {
         assertEquals("Leçon 3 sur 40", Lesson.title(2, 40));
     }
 
+    @Test public void underACourseIsItsNextLessonOrThatItIsFinished() {
+        assertEquals("Leçon 3 sur 40", Lesson.status(2, 40));
+        assertEquals("Terminé  ·  40 leçons", Lesson.status(40, 40));
+        assertEquals("Terminé  ·  40 leçons", Lesson.status(41, 40));
+    }
+
+    @Test public void howFarACourseIsGoesFromNothingToAll() {
+        assertEquals(0.0, Lesson.share(0, 40), 1e-9);
+        assertEquals(0.25, Lesson.share(10, 40), 1e-9);
+        assertEquals(1.0, Lesson.share(41, 40), 1e-9);
+        assertEquals(0.0, Lesson.share(0, 0), 1e-9);
+    }
+
     // --- building the sentence from its words
 
     private static final Card CAT = new Card("Le chat boit de l'eau.", "The cat drinks water.");

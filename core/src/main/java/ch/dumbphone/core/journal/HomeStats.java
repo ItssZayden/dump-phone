@@ -1,14 +1,19 @@
 package ch.dumbphone.core.journal;
 
-/** The home screen's line about reading: the streak with its flame, and today's time against the daily goal. */
+import ch.dumbphone.core.learn.LearnProgress;
+
+/**
+ * The home screen's line about the game: the streak with its flame, and today against the two daily goals, the
+ * reading and the cards. Either goal reached lights the day.
+ */
 public final class HomeStats {
-    /** True once something was read today: the flame burns. */
+    /** True once a goal of the day is reached: the flame burns. */
     public final boolean lit;
     /** "12 jours", "1 jour" or "Pas de série". */
     public final String streak;
-    /** "18 / 20 min", or "Objectif atteint". */
+    /** "18 / 20 min  ·  3 / 20 cartes", or "Objectif atteint". */
     public final String today;
-    /** Share of the daily goal done, from 0 to 1. */
+    /** Share of the nearest goal done, from 0 to 1. */
     public final double goal;
 
     private HomeStats(boolean lit, String streak, String today, double goal) {
@@ -18,11 +23,12 @@ public final class HomeStats {
         this.goal = goal;
     }
 
-    /** {@code summary} is null before any reading. */
-    public static HomeStats of(JournalSummary summary, int goalMinutes) {
-        long seconds = summary == null ? 0 : summary.todaySeconds;
-        int days = summary == null ? 0 : summary.streakDays;
-        return new HomeStats(seconds > 0, WeekBars.counted(days, "Pas de série", "1 jour", " jours"),
-                ReadingGoal.label(seconds, goalMinutes), ReadingGoal.fraction(seconds, goalMinutes));
+    public static HomeStats of(LearnProgress progress, long today, int cardGoal, int readGoal) {
+        long seconds = progress.minutes(today) * 60L;
+        boolean lit = progress.lit(today);
+        String todayText = ReadingGoal.label(seconds, readGoal) + "  ·  " + progress.goalLabel(today, cardGoal);
+        return new HomeStats(lit, WeekBars.counted(progress.streak(today), "Pas de série", "1 jour", " jours"),
+                lit ? "Objectif atteint" : todayText,
+                Math.max(ReadingGoal.fraction(seconds, readGoal), progress.goalShare(today, cardGoal)));
     }
 }

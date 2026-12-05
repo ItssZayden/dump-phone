@@ -18,7 +18,6 @@ import ch.dumbphone.core.player.Episode;
 import ch.dumbphone.core.player.Listened;
 import ch.dumbphone.core.player.Position;
 import ch.dumbphone.core.podcast.Subscription;
-import ch.dumbphone.journal.JournalPage;
 import ch.dumbphone.sumiflow.LibraryPage;
 import ch.dumbphone.ui.Async;
 import ch.dumbphone.ui.Font;
@@ -39,7 +38,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Onde, right of home: "Lecture" holds SumiFlow's shelves (books, manga) and the reading journal;
+ * Onde, right of home: "Lecture" holds SumiFlow's shelves (books, manga);
  * "Écoute" holds the audiobooks, the podcasts (which Onde follows, refreshes and downloads) and music.
  */
 public class OndeActivity extends ThemedActivity {
@@ -57,7 +56,7 @@ public class OndeActivity extends ThemedActivity {
 
     /** What each Écoute tab shows: Livres, Podcasts, Musique. */
     private final List<Runnable> sections = new ArrayList<>();
-    /** What each Lecture tab shows: Livres, Manga, Journal. */
+    /** What each Lecture tab shows: Livres, Manga. The reading journal is in the statistics, from home. */
     private final List<Runnable> readingSections = new ArrayList<>();
     private Tabs reading;
     private Positions positions;
@@ -77,14 +76,13 @@ public class OndeActivity extends ThemedActivity {
         sections.add(this::showMusic);
         readingSections.add(() -> new LibraryPage(this, content).showBooks());
         readingSections.add(() -> new LibraryPage(this, content).showManga());
-        readingSections.add(() -> new JournalPage(this, content).show());
         exitWith(Slides.FROM_RIGHT, Slides.TO_LEFT);
         LinearLayout page = Ui.scrollingPage(this);
         page.addView(Ui.largeTitle(this, "Onde"));
         mode = Tabs.of(this, this::render, "Lecture", "Écoute");
         page.addView(mode, Ui.matchWidth());
         page.addView(Ui.gap(this, 10));
-        reading = Tabs.of(this, this::showReading, "Livres", "Manga", "Journal");
+        reading = Tabs.of(this, this::showReading, "Livres", "Manga");
         page.addView(reading, Ui.matchWidth());
         listening = Tabs.of(this, this::showListening, "Livres audio", "Podcasts", "Musique");
         page.addView(listening, Ui.matchWidth());

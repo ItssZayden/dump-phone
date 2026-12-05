@@ -3,14 +3,11 @@ package ch.dumbphone.learn;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
-import android.view.Gravity;
 import android.view.View;
 import android.widget.LinearLayout;
-import android.widget.ScrollView;
 import android.widget.TextView;
 import ch.dumbphone.core.learn.Card;
 import ch.dumbphone.core.learn.Exercise;
-import ch.dumbphone.core.learn.Grade;
 import ch.dumbphone.core.learn.LearnProgress;
 import ch.dumbphone.core.learn.Lesson;
 import ch.dumbphone.ui.Font;
@@ -53,10 +50,7 @@ public class LessonActivity extends ThemedActivity {
         queue = new ArrayList<>(lesson.exercises);
         progress = LearnStore.progress();
         pointsAtStart = progress.points;
-        page = Ui.column(this);
-        int side = Ui.dp(this, 24);
-        page.setPadding(side, Ui.dp(this, 16), side, Ui.dp(this, 20));
-        setContentView(page);
+        page = Screen.page(this);
         present(0);
     }
 
@@ -151,8 +145,7 @@ public class LessonActivity extends ThemedActivity {
 
     /** A right answer counts for the day like a card known. */
     private void right(Exercise exercise) {
-        progress = progress.answered(LearnStore.today(), Grade.GOOD, LearnStore.goal());
-        LearnStore.saveProgress(progress);
+        progress = LearnStore.knew(progress);
         verdict("Juste", exercise);
     }
 
@@ -176,28 +169,15 @@ public class LessonActivity extends ThemedActivity {
 
     // --- layout
 
-    /**
-     * A caption on top, the content in the middle (scrolling when long), one action at the bottom. Views keep
-     * their own size: an empty view given "as high as its content" would take all the room there is.
-     */
     private void screen(String caption, View content, View action) {
-        page.removeAllViews();
-        page.addView(Ui.text(this, caption, 13, Font.MEDIUM, Palette.SECONDARY));
-        ScrollView scroll = new ScrollView(this);
-        scroll.setFillViewport(true);
-        scroll.addView(content);
-        page.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
-        page.addView(action);
+        Screen.fill(this, page, caption, content, action);
     }
 
     private LinearLayout column(View... views) {
-        LinearLayout column = Ui.column(this);
-        column.setGravity(Gravity.CENTER_VERTICAL);
-        for (View view : views) column.addView(view);
-        return column;
+        return Screen.column(this, views);
     }
 
     private TextView big(String text, int color) {
-        return SessionEnd.centred(this, text, 24, Font.LIGHT, color);
+        return Screen.big(this, text, color);
     }
 }

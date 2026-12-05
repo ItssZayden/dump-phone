@@ -85,4 +85,14 @@ public final class Lesson {
     public static String title(int index, int count) {
         return "Leçon " + (index + 1) + " sur " + count;
     }
+
+    /** Under a course: the lesson it is at, or that it is finished. */
+    public static String status(int done, int count) {
+        return done >= count ? "Terminé  ·  " + count + " leçons" : title(done, count);
+    }
+
+    /** How far a course is, from 0 to 1. */
+    public static double share(int done, int count) {
+        return count == 0 ? 0 : Math.min(1.0, done / (double) count);
+    }
 }
