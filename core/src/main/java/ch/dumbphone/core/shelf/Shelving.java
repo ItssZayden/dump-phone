@@ -86,8 +86,7 @@ public final class Shelving {
     /** The folders between the shelf's root and the book, as its collection; "" for a book at the root. */
     public static String collection(String rootPath, String bookPath) {
         String inside = bookPath.substring(rootPath.length() + 1);
-        int lastSlash = inside.lastIndexOf('/');
-        return lastSlash < 0 ? "" : inside.substring(0, lastSlash).replace("/", " / ");
+        return inside.substring(0, Math.max(0, inside.lastIndexOf('/'))).replace("/", " / ");
     }
 
     public static String percent(ShelfItem item) {

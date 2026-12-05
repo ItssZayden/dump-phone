@@ -148,13 +148,13 @@ public final class CourseBuilder {
         return rarest;
     }
 
-    /** Pass after pass over the sorted sentences, until the course is full or a pass takes nothing. */
+    /** Pass after pass over the sorted sentences, until a pass takes nothing (none does once the course is full). */
     private static List<Card> inLearningOrder(List<Sentence> sentences, int max) {
         List<Card> course = new ArrayList<>();
         Set<String> known = new HashSet<>();
         List<Sentence> remaining = sentences;
         int before = -1;
-        while (course.size() < max && course.size() > before) {
+        while (course.size() > before) {
             before = course.size();
             remaining = pass(remaining, known, course, max);
         }
@@ -214,7 +214,7 @@ public final class CourseBuilder {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         byte[] buffer = new byte[1 << 16];
         try (InputStream in = new FileInputStream(file)) {
-            for (int n = in.read(buffer); n >= 0; n = in.read(buffer)) bytes.write(buffer, 0, n);
+            for (int n = in.read(buffer); n != -1; n = in.read(buffer)) bytes.write(buffer, 0, n);
         }
         return bytes.toString(UTF_8);
     }

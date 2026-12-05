@@ -73,17 +73,17 @@ public final class LearnProgress {
     public LearnProgress settled(long today) {
         long last = lastKept(today);
         long missed = today - 1 - last;
-        if (last < 0 || missed <= 0 || missed > freezes) return this;
+        if (last < 0 || missed > freezes) return this;
         Set<Long> covered = new TreeSet<>(frozen);
         for (long day = last + 1; day < today; day++) covered.add(day);
         return new LearnProgress(points, freezes - (int) missed, cards, reached, covered);
     }
 
-    /** The last day before today that was reached or frozen; -1 when there is none. */
+    /** The last day before today that was reached or frozen (only past days are frozen); -1 when there is none. */
     private long lastKept(long today) {
         long last = -1;
         for (long day : reached) last = day < today ? Math.max(last, day) : last;
-        for (long day : frozen) last = day < today ? Math.max(last, day) : last;
+        for (long day : frozen) last = Math.max(last, day);
         return last;
     }
 

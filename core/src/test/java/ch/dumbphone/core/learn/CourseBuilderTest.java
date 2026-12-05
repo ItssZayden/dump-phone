@@ -4,14 +4,23 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 
 public class CourseBuilderTest {
     private static final int ALL = 1000;
+
+    @Rule public TemporaryFolder tmp = new TemporaryFolder();
 
     /** What a list of pairs says, one "french=target" per pair. */
     private static List<String> told(List<Card> pairs) {
@@ -129,6 +138,10 @@ public class CourseBuilderTest {
                 targets(ALL, "el gato come", "un gato", "el perro", "el gato"));
     }
 
+    @Test public void aSentenceOfWordsSeenTwiceComesBeforeOneOfWordsSeenOnce() {
+        assertEquals(Arrays.asList("yy zz", "zz yy"), targets(ALL, "aa bb", "zz yy", "yy zz"));
+    }
+
     @Test public void aSentenceWithTwoNewWordsWaitsForAPassWhereOneOfThemIsKnown() {
         assertEquals(Arrays.asList("aa aa", "nn aa", "mm nn"), targets(ALL, "mm xx yy", "mm nn", "nn aa", "aa aa"));
     }
@@ -154,6 +167,41 @@ public class CourseBuilderTest {
         assertEquals(Arrays.asList("el gato", "el perro"), targets(2, "el gato come", "un gato", "el perro", "el gato"));
         assertEquals(Arrays.asList("el gato"), targets(1, "el gato come", "un gato", "el perro", "el gato"));
         assertEquals(Collections.emptyList(), targets(0, "el gato"));
+    }
+
+    // --- the program run on the PC
+
+    private File file(String name, String text) throws IOException {
+        File file = new File(tmp.getRoot(), name);
+        try (FileOutputStream out = new FileOutputStream(file)) {
+            out.write(text.getBytes(StandardCharsets.UTF_8));
+        }
+        return file;
+    }
+
+    @Test public void theProgramWritesTheCourseOfTheTwoTextsAsADeck() throws IOException {
+        File target = file("es.txt", "el gato\nun gato\nel perro grande y gordo\n");
+        File french = file("fr.txt", "le chat\nun chat\nle gros chien\n");
+        File deck = new File(tmp.getRoot(), "Espagnol.tsv");
+        CourseBuilder.main(new String[] {target.getPath(), french.getPath(), deck.getPath(), "10"});
+        assertEquals("le chat\tel gato\nun chat\tun gato\n",
+                new String(Files.readAllBytes(deck.toPath()), StandardCharsets.UTF_8));
+    }
+
+    @Test public void theProgramReadsALongTextWhole() throws IOException {
+        StringBuilder targets = new StringBuilder();
+        StringBuilder french = new StringBuilder();
+        for (int i = 0; i < 9000; i++) {
+            targets.append("aa ").append(letters(1 + i % 7)).append('\n');
+            french.append("fr").append('\n');
+        }
+        targets.append("aa zz\n");
+        french.append("gnou\n");
+        File deck = new File(tmp.getRoot(), "long.tsv");
+        CourseBuilder.main(new String[] {file("t.txt", targets.toString()).getPath(),
+                file("f.txt", french.toString()).getPath(), deck.getPath(), "10"});
+        assertEquals("fr\taa a\ngnou\taa zz\n",
+                new String(Files.readAllBytes(deck.toPath()), StandardCharsets.UTF_8));
     }
 
     @Test public void anEmptyCorpusGivesAnEmptyCourse() {

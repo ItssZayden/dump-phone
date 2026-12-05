@@ -132,6 +132,7 @@ public class ShelfTest {
         assertEquals("Arthur Conan Doyle  ·  40 %", Shelving.rowNote(CHIEN, "", Grouping.STATE));
         assertEquals("Arthur Conan Doyle  ·  40 %  ·  12 chapitres", Shelving.rowNote(CHIEN, "12 chapitres", Grouping.COLLECTION));
         assertEquals("2 %", Shelving.rowNote(GIT, "", Grouping.STATE));
+        assertEquals("X  ·  50 %", Shelving.rowNote(new ShelfItem("x.epub", "T", "X", "", 0.5), "", Grouping.STATE));
     }
 
     @Test public void underItsAuthorABookDoesNotNameTheAuthorAgain() {

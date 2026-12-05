@@ -202,5 +202,6 @@ public class HighlightsTest {
         assertEquals("Walden.md", HighlightsExport.fileName("Walden.epub"));
         assertEquals("Mon livre v2.md", HighlightsExport.fileName("Mon livre v2.epub"));
         assertEquals("sans fin.md", HighlightsExport.fileName("sans fin"));
+        assertEquals(".md", HighlightsExport.fileName(".epub"));
     }
 }

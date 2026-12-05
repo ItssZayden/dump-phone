@@ -50,21 +50,17 @@ Le dernier commit (e6010c3, export des surlignages) n'est peut-être pas poussé
 
 ### Ce qui reste
 
-- **Mutants** : mutator pas fini. Le 4 décembre 2026 au soir :
-  - Tous tués : `Pins`, `FirstRun`, `DictionaryPage`, `DictionaryWord`, `PageFit`, `Highlight`, `PdfPosition`,
-    `BookPosition` (les deux derniers confirmés avec `tools/mutation`).
-  - Tests ajoutés pour tous les survivants de `PageCrop`, `Highlights`, `KoreaderSidecar`, `DictData` et `WordList`
-    (21 tués par des tests, 1 retiré par une ligne de code ; `WordList.java:98` est jugé équivalent). PAS encore
-    confirmé par un passage de mutator : relance `dict` et `reader`.
-  - `StarDict` et `Dictionaries` : tests renforcés, à confirmer.
-  - Pas encore passé, le code neuf : `core/shelf`, `core/learn`, `core/journal/HomeStats`,
-    `core/reader/HighlightsExport`, `LayoutAnchor`, `PdfOutline`.
-  - crapper et dryer ne sont pas repassés sur les changements du 4 décembre au soir : relance-les d'abord.
-  - **Comment lancer mutator vite** (environ 4 s par mutant, 4 à la fois) : voir `tools/mutation/run.sh`. Depuis la
-    racine du dépôt, avec `JAVA_HOME`, `MUT_WORK` (dossier sur un disque qui n'est pas en exFAT) et `MUTATOR`
-    (chemin de mutator.exe) :
-    `bash tools/mutation/prep.sh` (après chaque changement de core), puis
-    `bash tools/mutation/run.sh dict:DictData.java,WordList.java,StarDict.java,Dictionaries.java reader:PageCrop.java,Highlights.java,KoreaderSidecar.java`.
+- **Mutants** : faits le 5 décembre 2026. Tout `core` touché par la branche est passé à mutator ; tous les
+  mutants sont tués sauf deux, jugés équivalents (aucun test ne peut les distinguer) :
+  - `WordList.java:98` (`zeroAt(bytes, 0)` -> `1`) : ne change rien qu'avec un mot vide en début de page, et la
+    recherche choisit alors la même page ;
+  - `CourseBuilder.java:142` (le compte d'un mot commence à 1 -> 0) : tous les comptes glissent de 1, l'ordre des
+    phrases ne change pas.
+  - crapper (tout sous 10) et dryer (pas de doublon) sont propres. 481 tests dans `core`.
+  - Pour relancer mutator vite (environ 4 s par mutant, 4 à la fois) : depuis la racine du dépôt, avec
+    `JAVA_HOME`, `MUT_WORK` (dossier sur un disque qui n'est pas en exFAT) et `MUTATOR` (chemin de mutator.exe) :
+    `bash tools/mutation/prep.sh` (après chaque changement de core), puis par exemple
+    `bash tools/mutation/run.sh dict:WordList.java learn:Lesson.java,Schedule.java`.
     Le journal complet est dans `$MUT_WORK/last.log`.
 - **Pas testé sur le téléphone** : dans Apprendre, créer ou supprimer un paquet, modifier une carte, changer
   l'objectif, la série sur plusieurs jours et les gels, les cours d'anglais et d'espagnol ; dans Onde, ouvrir un
@@ -161,4 +157,4 @@ Le dernier commit (e6010c3, export des surlignages) n'est peut-être pas poussé
 - Dans Git Bash, les heredocs perdent parfois les barres obliques inverses (backslashes) : pour du Java avec des expressions régulières ou des
   `\n`, utilise l'outil d'écriture de fichiers plutôt que `cat <<EOF`.
 
-Commence par finir les mutants (voir « Ce qui reste »), montre-moi le résultat, puis demande-moi la suite.
+Commence par les tests sur le téléphone (voir « Ce qui reste »), montre-moi le résultat, puis demande-moi la suite.

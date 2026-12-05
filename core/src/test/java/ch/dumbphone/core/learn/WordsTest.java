@@ -35,6 +35,10 @@ public class WordsTest {
         assertTrue(Words.of("?! ... »").isEmpty());
     }
 
+    @Test public void plainKeepsTheSpaceAfterAOneLetterWord() {
+        assertEquals("a b", Words.plain("A b"));
+    }
+
     @Test public void plainLowercasesKeepsAccentsAndPutsOneSpaceBetweenWords() {
         assertEquals("été à paris", Words.plain("  Été,   À PARIS ! "));
         assertEquals("qué tal", Words.plain("¿Qué tal?"));

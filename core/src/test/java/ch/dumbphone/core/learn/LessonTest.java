@@ -254,6 +254,16 @@ public class LessonTest {
         assertEquals(Arrays.asList("dog", "eats", "sleeps"), sorted(exercises.get(3).choices));
     }
 
+    @Test public void distractorsComeFromTheFirstSentenceOnAndFromTheWholeCurrentLesson() {
+        List<Card> first = Arrays.asList(new Card("f0", "aa bb"), new Card("f1", "cc cc"));
+        assertEquals(Arrays.asList("aa", "bb"), sorted(distractors(Lesson.of(first, 0).exercises.get(1))));
+        List<Card> course = new ArrayList<>();
+        for (int i = 0; i < 5; i++) course.add(new Card("f" + i, "aa aa"));
+        course.add(new Card("f5", "bb cc"));
+        course.add(new Card("f6", "dd ee"));
+        for (Exercise build : Lesson.of(course, 1).exercises.subList(0, 2)) assertEquals(2, distractors(build).size());
+    }
+
     @Test public void theSameLessonIsAlwaysTheSame() {
         List<Card> course = course(30);
         assertEquals(shown(Lesson.of(course, 4)), shown(Lesson.of(course, 4)));

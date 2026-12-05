@@ -93,10 +93,30 @@ public class ProgressTest {
         assertEquals(1, LearnProgress.EMPTY.settled(T).freezes + 1);
     }
 
+    @Test public void aFreezeCoversEachMissedDayButNotTheLastDayReachedNorToday() {
+        LearnProgress p = good(LearnProgress.EMPTY, T - 3, 100).settled(T);
+        assertEquals("points\t1000\ngels\t0\njour\t" + (T - 3) + "\t100\t1\ngel\t" + (T - 2) + "\ngel\t"
+                + (T - 1) + "\n", p.format());
+    }
+
+    @Test public void aFreezeAlsoSavesAStreakThatStartedOnDayZero() {
+        LearnProgress p = good(LearnProgress.EMPTY, 0, 100).settled(2);
+        assertEquals(1, p.freezes);
+    }
+
+    @Test public void withoutAnyDayReachedNoFreezeIsSpent() {
+        assertEquals(2, LearnProgress.parse("points\t1000\ngels\t2\n").settled(3).freezes);
+    }
+
+    @Test public void aDayAlreadyReachedTodaySpendsNothingAndAddsNothing() {
+        assertEquals(2, good(LearnProgress.EMPTY, T, 100).settled(T).freezes);
+    }
+
     // --- levels
 
     @Test public void eachLevelAsksForAHundredPointsMoreThanTheLast() {
         assertEquals(1, Levels.level(0));
+        assertEquals(1, Levels.level(-50));
         assertEquals(1, Levels.level(99));
         assertEquals(2, Levels.level(100));
         assertEquals(2, Levels.level(299));
@@ -117,6 +137,11 @@ public class ProgressTest {
         assertEquals(2, back.cards(T - 2));
         assertEquals(2, back.streak(T));
         assertEquals(p.format(), back.format());
+    }
+
+    @Test public void aDayNotReachedAndTheFreezesAreKeptToo() {
+        assertEquals("points\t10\ngels\t0\njour\t" + T + "\t1\t0\n", good(LearnProgress.EMPTY, T, 1).format());
+        assertEquals(2, LearnProgress.parse(good(LearnProgress.EMPTY, T, 100).format()).freezes);
     }
 
     @Test public void unreadableTextStartsFromNothing() {

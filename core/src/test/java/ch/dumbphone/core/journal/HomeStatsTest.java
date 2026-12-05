@@ -29,6 +29,10 @@ public class HomeStatsTest {
         assertEquals(0.0, home.goal, 1e-9);
     }
 
+    @Test public void aSingleSecondReadTodayLightsTheFlame() {
+        assertTrue(HomeStats.of(summarize(read(NOON_DAY_10 - 1, 1)), 20).lit);
+    }
+
     @Test public void readingTodayLightsTheFlameAndFillsTheGoal() {
         HomeStats home = HomeStats.of(summarize(read(NOON_DAY_10 - 600, 600), read(NOON_DAY_10 - DAY, 300),
                 read(NOON_DAY_10 - 2 * DAY, 300)), 20);

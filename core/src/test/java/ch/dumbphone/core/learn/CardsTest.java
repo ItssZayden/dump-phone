@@ -67,6 +67,18 @@ public class CardsTest {
         assertEquals("1 j", Schedule.wait(CardState.NEW, Grade.GOOD));
         assertEquals("2 mois", Schedule.wait(new CardState(30, 2.5, TODAY), Grade.GOOD));
         assertEquals("1 an", Schedule.wait(new CardState(200, 2.5, TODAY), Grade.GOOD));
+        assertEquals("2 ans", Schedule.wait(new CardState(300, 2.5, TODAY), Grade.GOOD));
+    }
+
+    @Test public void theSecondGoodAnswerWaitsThreeDaysWhateverTheEase() {
+        assertEquals("3 j", Schedule.wait(new CardState(1, 1.3, TODAY), Grade.GOOD));
+    }
+
+    @Test public void aMonthStartsAtThirtyDaysAndAYearAtThreeHundredSixtyFive() {
+        assertEquals("29 j", Schedule.wait(new CardState(29, 1.0, TODAY), Grade.GOOD));
+        assertEquals("1 mois", Schedule.wait(new CardState(20, 1.5, TODAY), Grade.GOOD));
+        assertEquals("12 mois", Schedule.wait(new CardState(364, 1.0, TODAY), Grade.GOOD));
+        assertEquals("1 an", Schedule.wait(new CardState(146, 2.5, TODAY), Grade.GOOD));
     }
 
     // --- a deck as text
@@ -146,5 +158,14 @@ public class CardsTest {
         for (String f : Arrays.asList("a", "c", "d", "e")) states.put(f, new CardState(3, 2.5, TODAY + 2));
         assertEquals("À jour", Session.waiting(DECK, states, TODAY));
         assertEquals("Vide", Session.waiting(Collections.<Card>emptyList(), states, TODAY));
+    }
+
+    @Test public void oneNewCardIsSaidInTheSingularAndNoNewCardIsNotSaid() {
+        Map<String, CardState> states = new HashMap<>();
+        for (String f : Arrays.asList("a", "b")) states.put(f, new CardState(3, 2.5, TODAY));
+        for (String f : Arrays.asList("c", "d")) states.put(f, new CardState(3, 2.5, TODAY + 2));
+        assertEquals("2 à revoir  ·  1 nouvelle", Session.waiting(DECK, states, TODAY));
+        for (String f : Arrays.asList("c", "d", "e")) states.put(f, new CardState(3, 2.5, TODAY));
+        assertEquals("5 à revoir", Session.waiting(DECK, states, TODAY));
     }
 }

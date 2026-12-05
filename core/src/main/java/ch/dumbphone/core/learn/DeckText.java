@@ -24,8 +24,8 @@ public final class DeckText {
     }
 
     private static char separator(String line) {
-        if (line.indexOf('\t') >= 0) return '\t';
-        return line.indexOf(';') >= 0 ? ';' : ',';
+        if (line.contains("\t")) return '\t';
+        return line.contains(";") ? ';' : ',';
     }
 
     /** The line cut at its separators, each field trimmed; inside quotes, "" stands for one quote. */
