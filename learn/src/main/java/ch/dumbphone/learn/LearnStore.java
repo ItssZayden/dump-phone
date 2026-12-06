@@ -11,6 +11,7 @@ import ch.dumbphone.core.learn.DeckStates;
 import ch.dumbphone.core.learn.DeckText;
 import ch.dumbphone.core.learn.Grade;
 import ch.dumbphone.core.learn.LearnProgress;
+import ch.dumbphone.core.learn.StatsExport;
 import ch.dumbphone.journal.JournalData;
 import ch.dumbphone.ui.Streams;
 import java.io.File;
@@ -160,6 +161,13 @@ public final class LearnStore {
     public static long today() {
         long now = System.currentTimeMillis();
         return Days.localDay(now / 1000, TimeZone.getDefault().getOffset(now) / 1000);
+    }
+
+    /** The statistics as a table, in Apprendre/statistiques.csv; the file's path, to tell the reader. */
+    static String exportStats(LearnProgress progress) {
+        File file = new File(root(), StatsExport.FILE);
+        write(file, StatsExport.csv(progress));
+        return "Apprendre/" + file.getName();
     }
 
     /** A full or missing card loses this change; the screens go on with what they hold. */
