@@ -92,13 +92,11 @@ Le dernier commit (e6010c3, export des surlignages) n'est peut-être pas poussé
 
 ### Problèmes connus
 
-- Après un changement de taille de texte, on peut reculer d'une ou deux pages (la position est une part du
-  chapitre).
 - Une fois, une série de manga s'est rouverte en mode pages alors qu'elle était en vertical ; pas reproduit.
-- Le zoom par double tap (manga et PDF) n'a pas pu être testé par adb : demande-moi de l'essayer. Sur un PDF,
-  il agrandit l'image de la page : le texte zoomé est un peu flou.
-- La reprise des surlignages de KOReader n'a pas été testée sur le téléphone (Sherlock Holmes en a un) :
-  ouvrir le livre dans SumiFlow lui fait garder sa propre position. Demande-moi avant.
+- Testé le 6 décembre 2026 : après un changement de taille du texte (+2 puis −2), la page garde les mêmes
+  premiers mots ; le zoom par double toucher marche sur un manga et sur un PDF (testé par `sendevent` sur
+  `/dev/input/event1`, car `input tap` est trop lent pour un double toucher) ; le surlignage de KOReader de
+  Sherlock Holmes (« exergue ») est repris dans `Books/Notes/`.
 - Une série de test, `Manga/Exemple SumiFlow`, est sur le téléphone. Demande-moi avant de la supprimer.
 
 ## Règles de travail (obligatoires)
