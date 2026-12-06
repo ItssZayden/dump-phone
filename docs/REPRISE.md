@@ -375,5 +375,8 @@ Une étape à la fois. Après chaque étape : tests, vérification sur le télé
      au bout du chapitre passe au chapitre suivant ou précédent. Changer de mode garde les mêmes mots.
      Limites : le texte passe sous la barre d'état en bas ; le nombre de pages du livre reste estimé avec les
      pages du mode Page.
+   - Qualité : 702 tests dans `core`, crapper sous 10 (Android CC ≤ 3), dryer sans doublon, mutator : tous les
+     mutants de `KeptPrefs`, `BookStats`, `SleepTimer`, `Audiobook`, `AutoDownload`, `WeekGoal`, `StreakReminder`
+     et `HomeStats` tués.
 
 Idée encore ouverte : lecture à voix haute des phrases des leçons (pas de voix roumaine sur Android 4.4).

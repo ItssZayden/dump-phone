@@ -57,4 +57,8 @@ public class SleepTimerTest {
         assertEquals("Arrêt dans 15 min", SleepTimer.chosen(1, NOW).label(NOW));
         assertEquals("Arrêt dans 1 min", SleepTimer.chosen(1, NOW).label(NOW + 15 * 60_000 - 1_000));
     }
+
+    @Test public void offHasNoTimeLeft() {
+        assertEquals(0, SleepTimer.OFF.remaining(NOW));
+    }
 }

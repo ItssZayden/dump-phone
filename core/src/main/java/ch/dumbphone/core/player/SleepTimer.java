@@ -31,9 +31,9 @@ public final class SleepTimer {
         return end != 0 || atChapterEnd;
     }
 
-    /** The time left; 0 at the end of the chapter, which has no time. */
+    /** The time left; 0 when off or at the end of the chapter, which have no time (their end is 0). */
     public long remaining(long now) {
-        return end == 0 ? 0 : Math.max(0, end - now);
+        return Math.max(0, end - now);
     }
 
     public boolean due(long now) {

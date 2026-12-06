@@ -48,4 +48,25 @@ public class BookStatsTest {
         assertEquals(Arrays.asList("Pas encore de lecture dans SumiFlow"), BookStats.of(log(), "rien", UTC).lines(0));
         assertEquals(Arrays.asList("Pas encore de lecture dans SumiFlow"), BookStats.of(null, "rien", UTC).lines(0));
     }
+
+    @Test public void aMinuteAPageIsSaidInMinutes() {
+        String log = ReadingLog.readLine("c.epub", DEC_1, 60, 0.1);
+        assertEquals("Pages lues : 1 · 1 min par page", BookStats.of(log, "c.epub", UTC).lines(0).get(1));
+    }
+
+    @Test public void daysAreThoseOfTheReadersClockSummerTimeIncluded() {
+        // 1 July 2026, 21:00 and 22:30 UTC: 23:00 and 00:30 in Zurich, two days
+        long evening = 1_782_939_600L;
+        String log = ReadingLog.readLine("d.epub", evening, 30, 0.1) + ReadingLog.readLine("d.epub", evening + 5_400, 30, 0.2);
+        assertEquals(2, BookStats.of(log, "d.epub", TimeZone.getTimeZone("Europe/Zurich")).days);
+        assertEquals(1, BookStats.of(log, "d.epub", UTC).days);
+    }
+
+    @Test public void onlyWholeReadLinesOfTheBookCountEvenASecond() {
+        String log = "lu\te.epub\t" + DEC_1 + "\t60\t0.5\n" + "read\te.epub\t" + DEC_1 + "\t60\n"
+                + ReadingLog.readLine("e.epub", DEC_1, 1, 0.3);
+        BookStats stats = BookStats.of(log, "e.epub", UTC);
+        assertEquals(1, stats.pages);
+        assertEquals(1, stats.seconds);
+    }
 }

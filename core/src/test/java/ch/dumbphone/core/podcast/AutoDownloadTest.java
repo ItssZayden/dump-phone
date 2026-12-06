@@ -38,4 +38,8 @@ public class AutoDownloadTest {
         assertEquals(Arrays.asList("ahead", "justIn"), titles(AutoDownload.pick(feed, NOW, item -> false)));
         assertEquals(Collections.emptyList(), AutoDownload.pick(Collections.<FeedItem>emptyList(), NOW, item -> false));
     }
+
+    @Test public void anEpisodeJustSevenDaysOldIsNotTaken() {
+        assertEquals(Collections.emptyList(), AutoDownload.pick(Arrays.asList(item("week", 7 * DAY)), NOW, item -> false));
+    }
 }

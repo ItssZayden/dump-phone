@@ -41,4 +41,9 @@ public class WeekGoalTest {
         assertEquals(5, WeekGoal.parse("x"));
         assertEquals(5, WeekGoal.parse(null));
     }
+
+    @Test public void theEndsOfTheListAreGoalsToo() {
+        assertEquals(3, WeekGoal.parse("3"));
+        assertEquals(5, WeekGoal.parse("2"));
+    }
 }
