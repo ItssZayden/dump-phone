@@ -40,6 +40,10 @@ final class MediaEngine implements Engine {
         // MediaPlayer gained a speed only in Android 6.
     }
 
+    @Override public void setVolume(float level) {
+        player.setVolume(level, level);
+    }
+
     @Override public void release() {
         player.release();
     }

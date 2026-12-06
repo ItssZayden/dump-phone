@@ -54,4 +54,12 @@ public class HomeStatsTest {
         assertFalse(home.lit);
         assertEquals("2 jours", home.streak);
     }
+
+    @Test public void theSecondLineSaysTheWeekAndTheCardsToReview() {
+        LearnProgress friday = cards(LearnProgress.EMPTY, T, 20);
+        assertEquals("Semaine : 1 / 5 jours  ·  12 cartes à revoir", HomeStats.more(friday, T, 5, 12));
+        assertEquals("Semaine : 1 / 5 jours  ·  1 carte à revoir", HomeStats.more(friday, T, 5, 1));
+        assertEquals("Semaine : 0 / 4 jours", HomeStats.more(LearnProgress.EMPTY, T, 4, 0));
+    }
 }
+

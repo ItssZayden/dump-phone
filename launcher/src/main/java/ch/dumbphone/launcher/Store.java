@@ -7,6 +7,7 @@ import ch.dumbphone.core.launcher.DrawerAction;
 import ch.dumbphone.core.launcher.FirstRun;
 import ch.dumbphone.core.launcher.Pins;
 import ch.dumbphone.core.launcher.QuoteSize;
+import ch.dumbphone.ui.PrefsCopy;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -24,6 +25,7 @@ final class Store implements DrawerAction.Target {
 
     Store(Context context) {
         prefs = context.getSharedPreferences("launcher", Context.MODE_PRIVATE);
+        PrefsCopy.attach(prefs, "accueil");
     }
 
     /**

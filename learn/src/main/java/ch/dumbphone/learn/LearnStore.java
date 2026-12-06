@@ -11,7 +11,9 @@ import ch.dumbphone.core.learn.DeckStates;
 import ch.dumbphone.core.learn.DeckText;
 import ch.dumbphone.core.learn.Grade;
 import ch.dumbphone.core.learn.LearnProgress;
+import ch.dumbphone.core.learn.Session;
 import ch.dumbphone.core.learn.StatsExport;
+import ch.dumbphone.core.learn.WeekGoal;
 import ch.dumbphone.journal.JournalData;
 import ch.dumbphone.ui.Streams;
 import java.io.File;
@@ -156,6 +158,22 @@ public final class LearnStore {
 
     static void saveGoal(int cards) {
         write(kept("objectif"), String.valueOf(cards));
+    }
+
+    /** Days a week with their goal reached. */
+    public static int weekGoal() {
+        return WeekGoal.parse(Streams.text(kept("objectif-semaine")));
+    }
+
+    static void saveWeekGoal(int days) {
+        write(kept("objectif-semaine"), String.valueOf(days));
+    }
+
+    /** Cards due today in every deck, new ones left out. Off the main thread: every deck is read. */
+    public static int due() {
+        int due = 0;
+        for (File deck : decks()) due += Session.today(cards(deck), states(deck), today(), 0).size();
+        return due;
     }
 
     public static long today() {

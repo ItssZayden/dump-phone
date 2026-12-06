@@ -9,6 +9,7 @@ import ch.dumbphone.core.journal.WeekBars;
 public final class StreakReminder {
     public static final int HOUR = 20;
     public static final String TITLE = "Série en danger";
+    public static final String REVIEW_TITLE = "Cartes à revoir";
 
     private StreakReminder() {}
 
@@ -19,4 +20,16 @@ public final class StreakReminder {
         return "Ta série de " + WeekBars.counted(streak, "", "1 jour", " jours")
                 + " est en danger : quelques cartes ou un peu de lecture avant minuit la gardent.";
     }
+
+    /**
+     * The notification's title and text: the streak in danger and the cards due today (of every deck, the words
+     * added from the dictionary too), either alone; null when there is nothing to say.
+     */
+    public static String[] note(LearnProgress progress, long today, int due) {
+        String streak = text(progress, today);
+        String cards = due == 0 ? null : WeekBars.counted(due, "", "1 carte", " cartes") + " à revoir aujourd'hui.";
+        if (streak == null) return cards == null ? null : new String[] {REVIEW_TITLE, cards};
+        return new String[] {TITLE, cards == null ? streak : streak + " " + cards};
+    }
 }
+

@@ -207,6 +207,7 @@ public class OndeActivity extends ThemedActivity {
     private void showPodcasts() {
         content.addView(podcastActions(), Ui.matchWidth());
         content.addView(Ui.gap(this, 10));
+        content.addView(autoDownloadButton(), Ui.matchWidth());
         content.addView(autoDeleteButton(), Ui.matchWidth());
         content.addView(Ui.gap(this, 18));
         renderShelf(shelves.episodes, "Épisodes téléchargés", "Aucun épisode téléchargé pour l'instant.");
@@ -225,6 +226,16 @@ public class OndeActivity extends ThemedActivity {
         row.addView(Ui.gap(this, 0), new LinearLayout.LayoutParams(Ui.dp(this, 10), 1));
         row.addView(actionButton("Actualiser", v -> refreshAll()), new LinearLayout.LayoutParams(0, -2, 1f));
         return row;
+    }
+
+    private View autoDownloadButton() {
+        String state = positions.autoDownload() ? "oui" : "non";
+        return actionButton("Nouveaux épisodes la nuit (wifi) : " + state, v -> toggleAutoDownload());
+    }
+
+    private void toggleAutoDownload() {
+        positions.setAutoDownload(!positions.autoDownload());
+        showListening();
     }
 
     private View autoDeleteButton() {
@@ -263,7 +274,14 @@ public class OndeActivity extends ThemedActivity {
 
     private void refreshAll() {
         toast("Actualisation…");
-        Async.load(() -> Podcasts.refreshAll(this), failures -> done(failures, "Podcasts à jour"));
+        Async.load(this::refreshAndQueue, failures -> done(failures, "Podcasts à jour"));
+    }
+
+    /** As at night, the new episodes of the week follow the refresh. */
+    private int refreshAndQueue() {
+        int failures = Podcasts.refreshAll(this);
+        Podcasts.downloadNew(this, positions);
+        return failures;
     }
 
     private void done(int failures, String success) {

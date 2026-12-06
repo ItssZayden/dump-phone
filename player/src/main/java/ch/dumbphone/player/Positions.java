@@ -7,11 +7,13 @@ import ch.dumbphone.core.player.Listened;
 import ch.dumbphone.core.player.Position;
 import ch.dumbphone.core.player.Speed;
 import ch.dumbphone.core.shelf.Recent;
+import ch.dumbphone.ui.PrefsCopy;
 import java.util.List;
 
 /**
  * What Onde remembers between sessions: where each book stopped, which was played last, which episodes
- * were listened to the end (and when), the playback speed, and whether to delete old listened episodes.
+ * were listened to the end (and when), the playback speed of each book or show, and whether to delete old listened
+ * episodes.
  */
 final class Positions {
     private static final String LAST = "last";
@@ -19,11 +21,13 @@ final class Positions {
     private static final int RECENT_KEPT = 12;
     private static final String SPEED = "speed";
     private static final String AUTO_DELETE = "autoDelete";
+    private static final String AUTO_DOWNLOAD = "autoDownload";
 
     private final SharedPreferences prefs;
 
     Positions(Context context) {
         prefs = context.getSharedPreferences("positions", Context.MODE_PRIVATE);
+        PrefsCopy.attach(prefs, "onde");
     }
 
     Position of(Audiobook book) {
@@ -56,12 +60,13 @@ final class Positions {
         return prefs.getString(LAST, null);
     }
 
-    Speed speed() {
-        return Speed.decode(prefs.getString(SPEED, null));
+    /** The book's or show's own speed; until it has one, the speed chosen last. */
+    Speed speed(Audiobook book) {
+        return Speed.decode(prefs.getString(SPEED + ":" + book.speedKey(), prefs.getString(SPEED, null)));
     }
 
-    void setSpeed(Speed speed) {
-        prefs.edit().putString(SPEED, speed.name()).apply();
+    void setSpeed(Audiobook book, Speed speed) {
+        prefs.edit().putString(SPEED + ":" + book.speedKey(), speed.name()).putString(SPEED, speed.name()).apply();
     }
 
     boolean autoDelete() {
@@ -70,5 +75,14 @@ final class Positions {
 
     void setAutoDelete(boolean on) {
         prefs.edit().putBoolean(AUTO_DELETE, on).apply();
+    }
+
+    /** New episodes downloaded at night; on until turned off. */
+    boolean autoDownload() {
+        return prefs.getBoolean(AUTO_DOWNLOAD, true);
+    }
+
+    void setAutoDownload(boolean on) {
+        prefs.edit().putBoolean(AUTO_DOWNLOAD, on).apply();
     }
 }

@@ -1,6 +1,7 @@
 package ch.dumbphone.core.journal;
 
 import ch.dumbphone.core.learn.LearnProgress;
+import ch.dumbphone.core.learn.WeekGoal;
 
 /**
  * The home screen's line about the game: the streak with its flame, and today against the two daily goals, the
@@ -31,4 +32,11 @@ public final class HomeStats {
                 lit ? "Objectif atteint" : todayText,
                 Math.max(ReadingGoal.fraction(seconds, readGoal), progress.goalShare(today, cardGoal)));
     }
+
+    /** "Semaine : 3 / 5 jours  ·  12 cartes à revoir"; the cards are left out when none is due. */
+    public static String more(LearnProgress progress, long today, int weekGoal, int due) {
+        String week = WeekGoal.label(progress, today, weekGoal);
+        return due == 0 ? week : week + "  ·  " + WeekBars.counted(due, "", "1 carte", " cartes") + " à revoir";
+    }
 }
+

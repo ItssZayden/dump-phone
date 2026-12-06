@@ -9,6 +9,7 @@ import ch.dumbphone.core.journal.ReadingGoal;
 import ch.dumbphone.core.journal.WeekBars;
 import ch.dumbphone.core.learn.LearnProgress;
 import ch.dumbphone.core.learn.Levels;
+import ch.dumbphone.core.learn.WeekGoal;
 import ch.dumbphone.journal.JournalData;
 import ch.dumbphone.ui.FlameView;
 import ch.dumbphone.ui.Font;
@@ -19,7 +20,8 @@ import ch.dumbphone.ui.Ui;
 
 /**
  * The game's card, in Apprendre and in the statistics: the streak with its flame and the freezes in reserve; the
- * day's two goals, reading or cards, either of which keeps the streak (a tap on one changes it); the level.
+ * day's two goals, reading or cards, either of which keeps the streak; the days of the week reached against their
+ * goal (a tap on a goal changes it); the level.
  */
 final class GameCard {
     /** What the card shows, read off the main thread. */
@@ -27,6 +29,7 @@ final class GameCard {
         final LearnProgress progress;
         final long today = LearnStore.today();
         final int cardGoal = LearnStore.goal();
+        final int weekGoal = LearnStore.weekGoal();
         final int readGoal;
 
         State(Activity activity) {
@@ -65,6 +68,12 @@ final class GameCard {
                 + " par jour", state.progress.goalShare(state.today, state.cardGoal));
         cards.setOnClickListener(v -> chooseCardGoal());
         card.addView(cards, Ui.matchWidth());
+        card.addView(Ui.gap(activity, 16));
+        View week = measure(WeekGoal.label(state.progress, state.today, state.weekGoal), state.weekGoal + " jours sur 7",
+                WeekGoal.share(state.progress, state.today, state.weekGoal));
+        week.setOnClickListener(v -> GoalDialog.show(activity, "Objectif de la semaine", WeekGoal.GOALS, " jours sur 7",
+                this::saveWeekGoal));
+        card.addView(week, Ui.matchWidth());
         card.addView(Ui.gap(activity, 16));
         int points = state.progress.points;
         card.addView(measure("Niveau " + Levels.level(points), Levels.toNext(points), Levels.share(points)), Ui.matchWidth());
@@ -112,6 +121,11 @@ final class GameCard {
 
     private void chooseCardGoal() {
         GoalDialog.show(activity, "Objectif de cartes", LearnStore.GOALS, " cartes par jour", this::saveCardGoal);
+    }
+
+    private void saveWeekGoal(int days) {
+        LearnStore.saveWeekGoal(days);
+        changed.run();
     }
 
     private void saveCardGoal(int cards) {

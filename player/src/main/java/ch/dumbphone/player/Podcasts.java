@@ -4,6 +4,7 @@ import android.content.Context;
 import android.os.Environment;
 import ch.dumbphone.core.player.Episode;
 import ch.dumbphone.core.player.Listened;
+import ch.dumbphone.core.podcast.AutoDownload;
 import ch.dumbphone.core.podcast.EpisodeFiles;
 import ch.dumbphone.core.podcast.Feed;
 import ch.dumbphone.core.podcast.FeedItem;
@@ -103,6 +104,34 @@ final class Podcasts {
         } catch (IOException | RuntimeException e) {
             android.util.Log.w("Onde", "Flux non actualisé : " + show.url, e);
             return 1;
+        }
+    }
+
+    /** With the option on, queues each show's new episodes of the week (see {@link AutoDownload}). */
+    static void downloadNew(Context context, Positions positions) {
+        if (!positions.autoDownload()) return;
+        long now = System.currentTimeMillis();
+        for (Subscription show : subscriptions()) queueNew(context, positions, show, now);
+    }
+
+    private static void queueNew(Context context, Positions positions, Subscription show, long now) {
+        for (FeedItem item : AutoDownload.pick(episodes(show), now, item -> isKnown(positions, show, item))) {
+            queue(context, show, item);
+        }
+    }
+
+    /** On the phone, waiting in the queue, or heard (it may have been deleted since). */
+    private static boolean isKnown(Positions positions, Subscription show, FeedItem item) {
+        File file = episodeFile(show, item);
+        return file.exists() || DownloadService.isPending(file)
+                || positions.finishedAt(Episode.key(file.getParentFile().getName(), file.getName())) != 0;
+    }
+
+    private static void queue(Context context, Subscription show, FeedItem item) {
+        try {
+            DownloadService.start(context, item.url, episodeFile(show, item));
+        } catch (IOException e) {
+            android.util.Log.w("Onde", "Épisode pas mis en attente : " + item.url, e);
         }
     }
 

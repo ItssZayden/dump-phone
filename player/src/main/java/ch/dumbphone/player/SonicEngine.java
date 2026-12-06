@@ -35,6 +35,7 @@ final class SonicEngine implements Engine {
     private final Runnable ended;
     private final PowerManager.WakeLock wake;
     private float speed = 1f;
+    private float volume = 1f;
     private MediaExtractor extractor;
     private MediaCodec codec;
     private ByteBuffer[] inputs;
@@ -94,6 +95,7 @@ final class SonicEngine implements Engine {
         sonic = newSonic();
         releaseTrack();
         track = newTrack();
+        track.setStereoVolume(volume, volume);
     }
 
     private Sonic newSonic() {
@@ -165,6 +167,11 @@ final class SonicEngine implements Engine {
     @Override public void setSpeed(float factor) {
         speed = factor;
         if (sonic != null) sonic.setSpeed(factor);
+    }
+
+    @Override public void setVolume(float level) {
+        volume = level;
+        if (track != null) track.setStereoVolume(level, level);
     }
 
     @Override public void release() {
