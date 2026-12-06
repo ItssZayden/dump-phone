@@ -16,9 +16,14 @@
         return window.innerWidth;
     }
 
-    // The length of a page along the way the text goes: across, or down in continuous mode.
+    // In continuous mode, the top and bottom margins stay on screen: strips of the page's colour over the text.
+    var strips = {top: 0, bottom: 0};
+
+    // The length of a page along the way the text goes: across, or down in continuous mode, where only the
+    // screen between the strips shows text.
     function step() {
-        return SCROLLING ? Math.max(1, window.innerHeight - SEEN_AGAIN) : width();
+        if (!SCROLLING) return width();
+        return Math.max(1, window.innerHeight - strips.top - strips.bottom - SEEN_AGAIN);
     }
 
     function offset() {
@@ -129,7 +134,19 @@
         document.documentElement.style.height = 'auto';
         document.documentElement.style.overflow = 'visible';
         document.body.style.height = 'auto';
+        var style = window.getComputedStyle(document.body);
+        strips.top = strip('top', parseFloat(style.paddingTop));
+        strips.bottom = strip('bottom', parseFloat(style.paddingBottom));
         Sumi.laidOut(Math.ceil(lastScroll() / step()) + 1, anchorPage());
+    }
+
+    // A strip as high as the margin on that side, fixed to the screen, above the text; its height.
+    function strip(side, height) {
+        var div = document.createElementNS(XHTML, 'div');
+        div.style.cssText = 'position:fixed;left:0;right:0;' + side + ':0;height:' + height + 'px;z-index:2147483647;'
+            + 'background:' + window.getComputedStyle(document.documentElement).backgroundColor + ' !important;';
+        document.documentElement.appendChild(div);
+        return height;
     }
 
     function layout() {

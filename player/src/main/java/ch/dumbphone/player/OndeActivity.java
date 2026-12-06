@@ -239,12 +239,18 @@ public class OndeActivity extends ThemedActivity {
     }
 
     private View autoDeleteButton() {
-        String state = positions.autoDelete() ? "oui" : "non";
-        return actionButton("Écoutés effacés après 7 jours : " + state, v -> toggleAutoDelete());
+        return actionButton(Listened.keepLabel(positions.keepDays()), v -> chooseKeepDays());
     }
 
-    private void toggleAutoDelete() {
-        positions.setAutoDelete(!positions.autoDelete());
+    private void chooseKeepDays() {
+        new AlertDialog.Builder(this, Palette.dialogTheme())
+                .setTitle("Effacer les épisodes écoutés")
+                .setItems(Listened.keepChoices(), (d, which) -> keepFor(Listened.KEEP_DAYS[which]))
+                .show();
+    }
+
+    private void keepFor(int days) {
+        positions.setKeepDays(days);
         showListening();
     }
 

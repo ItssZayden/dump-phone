@@ -3,6 +3,9 @@ package ch.dumbphone.core;
 /** Calendar days as plain numbers, so day logic stays free of time-zone objects. */
 public final class Days {
     private static final long SECONDS_PER_DAY = 86_400;
+    /** The months as French dates write them short, from January. */
+    public static final String[] MONTHS = {"janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août",
+            "sept.", "oct.", "nov.", "déc."};
 
     private Days() {}
 

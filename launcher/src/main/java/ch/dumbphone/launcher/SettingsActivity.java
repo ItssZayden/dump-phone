@@ -1,5 +1,6 @@
 package ch.dumbphone.launcher;
 
+import android.app.AlertDialog;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.view.Gravity;
@@ -7,11 +8,13 @@ import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
+import ch.dumbphone.core.backup.Backup;
 import ch.dumbphone.core.launcher.HomeQuote;
 import ch.dumbphone.core.launcher.QuoteSize;
 import ch.dumbphone.core.theme.Accent;
 import ch.dumbphone.core.theme.Base;
 import ch.dumbphone.core.theme.ThemeChoice;
+import ch.dumbphone.ui.Async;
 import ch.dumbphone.ui.Font;
 import ch.dumbphone.ui.Palette;
 import ch.dumbphone.ui.Tabs;
@@ -19,8 +22,9 @@ import ch.dumbphone.ui.ThemeStore;
 import ch.dumbphone.ui.ThemedActivity;
 import ch.dumbphone.ui.Ui;
 import java.io.IOException;
+import java.util.List;
 
-/** Theme, accent colour and home quote. Changes apply at once to all three apps. */
+/** Theme, accent colour, home quote and backups. Changes apply at once to all three apps. */
 public class SettingsActivity extends ThemedActivity {
     private Store store;
     private ThemeChoice current;
@@ -51,6 +55,61 @@ public class SettingsActivity extends ThemedActivity {
         sizes = Tabs.of(this, this::saveQuoteSize, QuoteSize.PETITE.title, QuoteSize.MOYENNE.title, QuoteSize.GRANDE.title);
         sizes.select(store.quoteSize().ordinal());
         page.addView(sizes, Ui.matchWidth());
+        page.addView(Ui.gap(this, 28));
+        page.addView(Ui.caption(this, "Sauvegarde"));
+        page.addView(Ui.gap(this, 8));
+        page.addView(Ui.text(this, "Réglages, journal de lecture, cartes d'Apprendre et podcasts, dans Sauvegardes/ "
+                + "sur la carte SD. Les " + Backup.KEEP + " dernières sauvegardes restent.", 14, Font.REGULAR,
+                Palette.SECONDARY));
+        page.addView(Ui.gap(this, 8));
+        page.addView(Ui.actionButton(this, "Sauvegarder maintenant", v -> work(Backups::saveNow)), Ui.matchWidth());
+        page.addView(Ui.gap(this, 8));
+        page.addView(Ui.actionButton(this, "Restaurer une sauvegarde", v -> chooseArchive()), Ui.matchWidth());
+    }
+
+    private void work(Async.Work<String> backup) {
+        Async.load(backup, this::toast);
+    }
+
+    private void chooseArchive() {
+        List<String> archives = Backups.archives();
+        if (archives.isEmpty()) toast("Pas encore de sauvegarde");
+        else listArchives(archives);
+    }
+
+    private void listArchives(List<String> archives) {
+        String[] labels = new String[archives.size()];
+        for (int i = 0; i < labels.length; i++) labels[i] = Backup.label(archives.get(i));
+        new AlertDialog.Builder(this, Palette.dialogTheme())
+                .setTitle("Restaurer une sauvegarde")
+                .setItems(labels, (d, which) -> confirmRestore(archives.get(which), labels[which]))
+                .show();
+    }
+
+    /** The data now is saved first, so a restore can be undone with the sauvegarde made just before. */
+    private void confirmRestore(String archive, String label) {
+        new AlertDialog.Builder(this, Palette.dialogTheme())
+                .setTitle("Restaurer la sauvegarde du " + label + " ?")
+                .setMessage("Les données actuelles sont d'abord sauvegardées, puis remplacées par celles de "
+                        + "cette sauvegarde.")
+                .setPositiveButton("Restaurer", (d, w) -> restore(archive))
+                .setNegativeButton("Annuler", null)
+                .show();
+    }
+
+    private void restore(String archive) {
+        Async.load(() -> Backups.restore(archive), this::restored);
+    }
+
+    /** The home screen's settings come back at once: a new store takes them from the copy put back. */
+    private void restored(String text) {
+        toast(text);
+        store = new Store(this);
+        recreate();
+    }
+
+    private void toast(String text) {
+        Toast.makeText(this, text, Toast.LENGTH_LONG).show();
     }
 
     private void saveQuoteSize() {
@@ -143,7 +202,7 @@ public class SettingsActivity extends ThemedActivity {
             ThemeStore.write(choice);
             recreate();
         } catch (IOException e) {
-            Toast.makeText(this, "Thème non enregistré : " + e.getMessage(), Toast.LENGTH_LONG).show();
+            toast("Thème non enregistré : " + e.getMessage());
         }
     }
 

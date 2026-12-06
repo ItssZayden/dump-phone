@@ -15,8 +15,6 @@ import java.util.TimeZone;
  * it is, and when it should end at the pace kept so far (progress made between the first and the last day read).
  */
 public final class BookStats {
-    private static final String[] MONTHS = {"janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août",
-            "sept.", "oct.", "nov.", "déc."};
     private static final long DAY_S = 86_400L;
 
     public final long seconds;
@@ -77,7 +75,7 @@ public final class BookStats {
     private String date(long epochSecond) {
         Calendar day = Calendar.getInstance(zone);
         day.setTimeInMillis(epochSecond * 1000);
-        return day.get(Calendar.DAY_OF_MONTH) + " " + MONTHS[day.get(Calendar.MONTH)];
+        return day.get(Calendar.DAY_OF_MONTH) + " " + Days.MONTHS[day.get(Calendar.MONTH)];
     }
 
     /** Sums the book's "read" lines; a glance (0 s) is no page, an unreadable line is left out. */
