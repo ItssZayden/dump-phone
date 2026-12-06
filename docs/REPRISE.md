@@ -309,5 +309,17 @@ Une étape à la fois. Après chaque étape : tests, vérification sur le télé
    - Réinstaller l'accueil efface le choix de l'écran d'accueil : Android redemande, choisir « Accueil » puis
      « Toujours ».
 
-Idée encore ouverte : lecture à voix haute des phrases des leçons (une autre session a commencé :
-`PronunciationTest`, pas suivi, encore rouge).
+13. **Roumain : prononciation et nouveaux exercices : faits, pas commités (6 décembre 2026), vérifiés sur le téléphone.**
+   - `core/learn/Pronunciation` : le roumain écrit pour un lecteur français (« cinci » → « tchinntch' »), par des
+     règles dans l'ordre ; chaque règle peut dire ce qu'un Français dirait sans elle (lectures fausses). Le guide
+     (18 sons) est l'écran `learn/SoundsActivity`, carte « Prononciation » sous les cours. Les leçons du cours
+     « Roumain » montrent la prononciation sous chaque phrase et après chaque réponse.
+   - Nouveaux exercices dans toutes les langues (`Exercise.Kind`) : MEANING (choisir le français, à la fin de la
+     leçon), SPELLING (le mot avec des signes, `core/learn/Spelling`, à la place du mot qui manque) ; SOUND
+     (deux mots par leçon, seulement pour un cours qui a une prononciation).
+   - Mutant gardé, équivalent : `Pronunciation.wrongReadings`, boucle depuis 1 au lieu de 0 (la première règle n'a
+     pas de lecture fausse).
+   - Paquets de cartes des modules 145, 300 et 241 (depuis Notion) copiés sur le téléphone dans `Apprendre/Cartes`
+     (pas dans le dépôt : notes personnelles). Podcast HugoDécrypte ajouté à `Podcasts/.abonnements.txt`.
+
+Idée encore ouverte : lecture à voix haute des phrases des leçons (pas de voix roumaine sur Android 4.4).

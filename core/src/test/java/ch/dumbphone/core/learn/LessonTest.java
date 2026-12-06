@@ -195,9 +195,9 @@ public class LessonTest {
         return words;
     }
 
-    @Test public void aLessonAsksToBuildEachNewSentenceThenToFillEachThenReviewsThree() {
+    @Test public void aLessonAsksToBuildEachNewSentenceThenToFillEachThenReviewsThreeThenAsksTheMeanings() {
         Lesson lesson = Lesson.of(course(12), 1);
-        assertEquals(13, lesson.exercises.size());
+        assertEquals(18, lesson.exercises.size());
         assertEquals(Arrays.asList("BUILD fr5", "BUILD fr6", "BUILD fr7", "BUILD fr8", "BUILD fr9",
                 "GAP fr5", "GAP fr6", "GAP fr7", "GAP fr8", "GAP fr9"), asked(lesson.exercises.subList(0, 10)));
     }
@@ -217,18 +217,20 @@ public class LessonTest {
 
     @Test public void theFirstLessonHasNothingToReview() {
         assertEquals(Arrays.asList("BUILD fr0", "BUILD fr1", "BUILD fr2", "BUILD fr3", "BUILD fr4",
-                "GAP fr0", "GAP fr1", "GAP fr2", "GAP fr3", "GAP fr4"), asked(Lesson.of(course(12), 0).exercises));
+                "GAP fr0", "GAP fr1", "GAP fr2", "GAP fr3", "GAP fr4",
+                "MEANING fr0", "MEANING fr1", "MEANING fr2", "MEANING fr3", "MEANING fr4"), asked(Lesson.of(course(12), 0).exercises));
     }
 
     @Test public void aShortLastLessonStillReviewsThree() {
         Lesson last = Lesson.of(course(12), 2);
         assertEquals(Arrays.asList("BUILD fr10", "BUILD fr11", "GAP fr10", "GAP fr11"), asked(last.exercises.subList(0, 4)));
-        assertEquals(7, last.exercises.size());
+        assertEquals(9, last.exercises.size());
     }
 
     @Test public void aSentenceOfTwoWordsHasNoGap() {
         List<Card> course = Arrays.asList(new Card("Bonjour.", "Good morning."), new Card("Je mange ici.", "I eat here."));
-        assertEquals(Arrays.asList("BUILD Bonjour.", "BUILD Je mange ici.", "GAP Je mange ici."),
+        assertEquals(Arrays.asList("BUILD Bonjour.", "BUILD Je mange ici.", "GAP Je mange ici.",
+                "MEANING Bonjour.", "MEANING Je mange ici."),
                 asked(Lesson.of(course, 0).exercises));
     }
 

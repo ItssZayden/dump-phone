@@ -10,6 +10,7 @@ import ch.dumbphone.core.learn.Card;
 import ch.dumbphone.core.learn.Exercise;
 import ch.dumbphone.core.learn.LearnProgress;
 import ch.dumbphone.core.learn.Lesson;
+import ch.dumbphone.core.learn.Pronunciation;
 import ch.dumbphone.ui.Font;
 import ch.dumbphone.ui.Palette;
 import ch.dumbphone.ui.ThemedActivity;
@@ -20,14 +21,17 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * One lesson of a language course: first its new sentences, each with its French; then exercises about them
- * (put the words of a translation in order; find the missing word). A wrong answer shows the right one, comes
+ * One lesson of a language course: first its new sentences, each with its French and, for a course that has
+ * one, how it is said; then exercises about them (put the words of a translation in order; find the missing word,
+ * or how it is written; how a word is said; what a sentence means). A wrong answer shows the right one, comes
  * back at the end of the lesson, and its sentence joins the cards of that language.
  */
 public class LessonActivity extends ThemedActivity {
     static final String EXTRA_COURSE = "course";
 
     private File course;
+    /** Null when the course is said like it is written. */
+    private Pronunciation pronunciation;
     private int index;
     private Lesson lesson;
     /** The exercises still to do; a wrong one is added again at the end. */
@@ -46,7 +50,8 @@ public class LessonActivity extends ThemedActivity {
         super.onCreate(state);
         course = new File(getIntent().getStringExtra(EXTRA_COURSE));
         index = LearnStore.lessonsDone(course);
-        lesson = Lesson.of(LearnStore.cards(course), index);
+        pronunciation = Pronunciation.of(LearnStore.name(course));
+        lesson = Lesson.of(LearnStore.cards(course), index, pronunciation);
         queue = new ArrayList<>(lesson.exercises);
         progress = LearnStore.progress();
         pointsAtStart = progress.points;
@@ -64,7 +69,7 @@ public class LessonActivity extends ThemedActivity {
         }
         Card phrase = lesson.fresh.get(which);
         screen("Nouvelle phrase  ·  " + (which + 1) + " / " + lesson.fresh.size(),
-                column(big(phrase.back, Palette.LABEL), big(phrase.front, Palette.SECONDARY)),
+                column(big(phrase.back, Palette.LABEL), said(phrase.back), big(phrase.front, Palette.SECONDARY)),
                 Ui.actionButton(this, "Suivant", v -> present(which + 1)));
     }
 
@@ -77,18 +82,18 @@ public class LessonActivity extends ThemedActivity {
 
     private void showExercise() {
         Exercise exercise = queue.get(at);
-        if (exercise.kind == Exercise.Kind.BUILD) showBuild(exercise); else showGap(exercise);
+        if (exercise.kind == Exercise.Kind.BUILD) showBuild(exercise); else showPick(exercise);
     }
 
     /** The French sentence, the words picked so far, the words to pick from, and "Vérifier". */
     private void showBuild(final Exercise exercise) {
-        screen(place() + "Traduisez", column(big(exercise.prompt, Palette.LABEL), answerLine(), choices(exercise)),
+        screen(place() + exercise.kind.question, column(big(exercise.prompt, Palette.LABEL), answerLine(), choices(exercise)),
                 Ui.actionButton(this, "Vérifier", v -> check(exercise)));
     }
 
-    /** The sentence with its hole and the words to pick from: one tap answers. */
-    private void showGap(Exercise exercise) {
-        screen(place() + "Trouvez le mot qui manque", column(big(exercise.prompt, Palette.LABEL), choices(exercise)),
+    /** The sentence (with its hole) or the word, and what to pick from: one tap answers. */
+    private void showPick(Exercise exercise) {
+        screen(place() + exercise.kind.question, column(big(exercise.prompt, Palette.LABEL), choices(exercise)),
                 Ui.gap(this, 1));
     }
 
@@ -133,10 +138,10 @@ public class LessonActivity extends ThemedActivity {
         return chip;
     }
 
-    /** In a sentence to build, words add up until "Vérifier"; a missing word is answered by one tap. */
+    /** In a sentence to build, words add up until "Vérifier"; the other kinds are answered by one tap. */
     private void pick(Exercise exercise, String word) {
         picked.add(word);
-        if (exercise.kind == Exercise.Kind.GAP) check(exercise); else showExercise();
+        if (exercise.kind == Exercise.Kind.BUILD) showExercise(); else check(exercise);
     }
 
     private void check(Exercise exercise) {
@@ -155,10 +160,11 @@ public class LessonActivity extends ThemedActivity {
         verdict("Pas tout à fait", exercise);
     }
 
-    /** Says whether the answer was right, with the whole sentence and its French either way. */
+    /** Says whether the answer was right, with the whole sentence, how it is said and its French either way. */
     private void verdict(String word, Exercise exercise) {
         at++;
-        screen(word, column(big(exercise.answer(), Palette.ACCENT), big(exercise.phrase.front, Palette.SECONDARY)),
+        screen(word, column(big(exercise.answer(), Palette.ACCENT), said(exercise.answer()),
+                big(exercise.phrase.front, Palette.SECONDARY)),
                 Ui.actionButton(this, "Continuer", v -> ask()));
     }
 
@@ -175,6 +181,12 @@ public class LessonActivity extends ThemedActivity {
 
     private LinearLayout column(View... views) {
         return Screen.column(this, views);
+    }
+
+    /** How the text is said, in brackets; nothing for a course said like it is written. */
+    private View said(String text) {
+        if (pronunciation == null) return Ui.gap(this, 1);
+        return SessionEnd.centred(this, "[ " + pronunciation.respell(text) + " ]", 18, Font.REGULAR, Palette.SECONDARY);
     }
 
     private TextView big(String text, int color) {
