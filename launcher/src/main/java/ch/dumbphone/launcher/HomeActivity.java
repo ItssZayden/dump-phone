@@ -11,6 +11,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 import ch.dumbphone.core.Days;
 import ch.dumbphone.core.launcher.AppEntry;
 import ch.dumbphone.core.launcher.HomeQuote;
@@ -21,6 +22,7 @@ import ch.dumbphone.learn.LearnActivity;
 import ch.dumbphone.learn.StatsActivity;
 import ch.dumbphone.learn.StreakAlarm;
 import ch.dumbphone.ui.Actions;
+import ch.dumbphone.ui.Async;
 import ch.dumbphone.ui.Font;
 import ch.dumbphone.ui.FontSpan;
 import ch.dumbphone.ui.Slides;
@@ -140,6 +142,12 @@ public class HomeActivity extends ThemedActivity {
         showPinned();
         streak.refresh();
         nowPlaying.attach();
+        Async.load(Backups::saveIfDue, this::backedUp);
+    }
+
+    /** The daily backup works quietly: only a failure is said. */
+    private void backedUp(String failure) {
+        if (failure != null) Toast.makeText(this, failure, Toast.LENGTH_LONG).show();
     }
 
     @Override protected void onPause() {

@@ -397,5 +397,16 @@ Une étape à la fois. Après chaque étape : tests, vérification sur le télé
      (Statistiques et accueil).
    - Qualité : 718 tests dans `core`, crapper sous 10 (Android CC ≤ 3), dryer sans doublon, mutator : tous les
      mutants de `Backup` et `Listened` tués.
+17. **Sauvegarde : une par jour, noms distincts, 5 archives au plus : faits, pas commités (6 décembre 2026), même
+    branche, vérifiés sur le téléphone.**
+   - Sauvegarde automatique : `HomeActivity.onResume` lance `Backups.saveIfDue` hors du fil principal. Elle ne fait
+     une archive que si aucune n'a la date du jour (`Backup.isDue`) ; elle se tait, sauf en cas d'échec (toast).
+     Les travaux de `Backups` sont `synchronized` : la sauvegarde du jour et un appui ne s'écrivent pas en même temps.
+   - Une restauration efface aussi les archives en trop (avant, seul « Sauvegarder maintenant » le faisait). Elle le
+     fait après avoir remis les fichiers, car l'archive remise peut être la plus ancienne.
+   - Liste de restauration : `Backup.labels` montre les secondes (« à 19:59:58 ») seulement quand deux archives ont
+     la même minute.
+   - Qualité : 724 tests dans `core`, crapper sous 10 (Android CC ≤ 3), dryer sans doublon, mutator : 100 % sur
+     `Backup`.
 
 Idée encore ouverte : lecture à voix haute des phrases des leçons (pas de voix roumaine sur Android 4.4).
