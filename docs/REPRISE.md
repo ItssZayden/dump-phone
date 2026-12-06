@@ -85,19 +85,21 @@ Le dernier commit (e6010c3, export des surlignages) n'est peut-être pas poussé
 - PDF : à la première ouverture, sept pages servent à trouver les marges (environ 2 s sur un scan) ; la coupe
   est gardée par fichier (`crop:<chemin>|<date>`). Page texte environ 0,1 s, page scannée 0,3 à 1 s ; la page
   suivante est dessinée à l'avance.
-- Deux PDF libres de test sont dans `Books/` : `Pro Git (fr).pdf` (CC BY-NC-SA 3.0) et
-  `Voltaire - Oeuvres completes 23 (1877).pdf` (domaine public, scan). Demande-moi avant de les supprimer.
+- Les deux PDF de test (`Pro Git (fr).pdf`, `Voltaire - Oeuvres completes 23 (1877).pdf`) sont supprimés du
+  téléphone (6 décembre 2026, avec mon accord).
 - Le dépôt n'a pas de fichier de licence. Avec MuPDF (AGPL), une app distribuée doit garder son code public
   sous une licence compatible.
 
 ### Problèmes connus
 
-- Une fois, une série de manga s'est rouverte en mode pages alors qu'elle était en vertical ; pas reproduit.
+- Une fois, une série de manga s'est rouverte en mode pages alors qu'elle était en vertical : cause probable,
+  la désinstallation au changement de PC (voir l'étape 14) ; les réglages ont maintenant une copie sur la carte SD.
 - Testé le 6 décembre 2026 : après un changement de taille du texte (+2 puis −2), la page garde les mêmes
   premiers mots ; le zoom par double toucher marche sur un manga et sur un PDF (testé par `sendevent` sur
   `/dev/input/event1`, car `input tap` est trop lent pour un double toucher) ; le surlignage de KOReader de
   Sherlock Holmes (« exergue ») est repris dans `Books/Notes/`.
-- Une série de test, `Manga/Exemple SumiFlow`, est sur le téléphone. Demande-moi avant de la supprimer.
+- La série de test `Manga/Exemple SumiFlow` est supprimée du téléphone (6 décembre 2026, avec mon accord) ;
+  le dossier `Manga` est vide.
 
 ## Règles de travail (obligatoires)
 
@@ -292,9 +294,9 @@ Une étape à la fois. Après chaque étape : tests, vérification sur le télé
    - Nuit automatique : `Comfort.autoNight` (premier nombre gardé : 1 nuit, 2 auto), `Comfort.at(heure)` = nuit de
      21 h à 7 h. Case « Mode nuit automatique (21 h à 7 h) » dans l'onglet Réglages ; le bouton Nuit du menu SumiFlow
      passe non → oui → auto. La couleur est revue à chaque page et au retour dans l'app.
-   - Pas possible dans le menu du bas : deux colonnes, défilement continu, mode de rendu, DPI, espacement des mots,
-     contraste et gamma, hinting et crénage, onglet Réglages du document, marges haut et bas séparées (un seul
-     réglage dans SumiFlow).
+   - Pas possible dans le menu du bas : deux colonnes, défilement continu, mode de rendu, DPI, gamma, hinting et
+     crénage, onglet Réglages du document. (Espacement des mots, contraste et marges haut et bas séparées : faits
+     à l'étape 14.)
 
 12. **Rappel de la série et export des statistiques : faits, pas commités (6 décembre 2026), vérifiés sur le téléphone.**
    - Rappel : `core/learn/StreakReminder` (texte, ou rien quand le jour est gardé ou qu'il n'y a pas de série) et
@@ -319,5 +321,59 @@ Une étape à la fois. Après chaque étape : tests, vérification sur le télé
      pas de lecture fausse).
    - Paquets de cartes des modules 145, 300 et 241 (depuis Notion) copiés sur le téléphone dans `Apprendre/Cartes`
      (pas dans le dépôt : notes personnelles). Podcast HugoDécrypte ajouté à `Podcasts/.abonnements.txt`.
+
+14. **Copie des réglages, nouveaux réglages du menu du bas : faits, pas commités (6 décembre 2026), branche
+    `sumiflow/reglages-sur-la-carte`, vérifiés sur le téléphone avec L'Île au trésor.**
+   - Cause du manga qui change de mode : les apps ont été installées pour la première fois le 4 décembre à 9 h 28,
+     juste après la clé de signature de ce PC (9 h 17). Changer de PC oblige à désinstaller l'app, ce qui efface les
+     préférences de SumiFlow (`sumiflow`), donc aussi le mode de chaque série (`mode:manga:<série>`).
+   - Correction : `core/reader/KeptPrefs` (préférences ↔ texte : « genre, nom, valeur » séparés par des tabulations,
+     triés par nom) et `sumiflow/PrefsCopy` (écrit `/sdcard/.dumbphone/sumiflow-reglages.tsv` 2 s après chaque
+     changement, dans `.nouveau` puis renommé ; au démarrage, si les préférences sont vides, il les reprend de ce
+     fichier). Écriture vérifiée sur le téléphone (52 lignes). Reprise pas testée sur le téléphone : `pm clear`
+     effacerait aussi les préférences d'Onde (`positions`, `chapters`), que cette copie ne garde pas.
+   - Menu du bas : « Marge du haut » et « Marge du bas » séparées (onglet des marges), « Espacement des mots »
+     (Petit / Moyen / Grand : −0,08 / 0 / +0,15 em, onglet de la taille), « Contraste » (Faible / Moyen / Normal /
+     Fort : le texte va vers la couleur de la page, ou noir pur / blanc pur à « Fort », onglet du contraste).
+     `ReaderSettings.encode` commence par `v3` (11 champs) ; un `v2` garde ses valeurs (bas = haut, mots Moyen,
+     contraste Normal). Les réglages de l'utilisateur sont `v3 NOTO_SERIF 6 3 4 5 0 1 5 1 2`.
+   - Apprendre, vérifié : un cours fini montre « Terminé · 54 leçons » et n'ouvre rien (faux `cours-Roumain.tsv`,
+     remis à « 1 » ensuite) ; la série sur plusieurs vrais jours marche (4 jours dans `progres.tsv`).
+   - Qualité : 677 tests dans `core`, crapper sous 10 (Android CC ≤ 3), dryer sans doublon, mutator : tous les
+     mutants de `KeptPrefs`, `ReaderSettings` et `ReaderCss` tués.
+   - Nettoyage fait avec mon accord : `Manga/Exemple SumiFlow` et les deux PDF de test supprimés.
+
+15. **Neuf améliorations : faites, pas commitées (6 décembre 2026), même branche, vérifiées sur le téléphone
+    sauf mention contraire.**
+   - Copie des réglages pour toutes les apps : `PrefsCopy` est dans `ui` (`PrefsCopy.attach(prefs, nom)`), fichiers
+     `/sdcard/.dumbphone/{sumiflow,onde,accueil}-reglages.tsv`. Une première copie est faite au démarrage si le
+     fichier manque. `KeptPrefs` garde aussi les ensembles de textes (genre `e`, apps cachées de l'accueil).
+     Le cache `chapters` d'Onde n'est pas copié (il se refait).
+   - Onde : vitesse gardée par livre audio, et une seule pour tous les épisodes d'une émission
+     (`Audiobook.speedKey`, clé `speed:<clé>` ; sans vitesse à lui, un livre prend la dernière choisie).
+   - Onde : minuteur `core/player/SleepTimer` : 15 min à 1 h, ou « Fin du chapitre » ; le son baisse sur les
+     30 dernières secondes (`Engine.setVolume`). Sur le téléphone : choix et libellé vérifiés, pas l'arrêt réel
+     (la lecture n'a pas été lancée).
+   - Onde : la nuit (3 h, wifi) et avec « Actualiser », chaque émission télécharge au plus 2 épisodes sortis
+     dans les 7 derniers jours, ni présents, ni en attente, ni écoutés (`core/podcast/AutoDownload`). Option
+     « Nouveaux épisodes la nuit (wifi) : oui » (clé `autoDownload`, oui par défaut). Pas testé avec le réseau.
+   - SumiFlow : « Statistiques de lecture » dans le dernier onglet du menu du haut (`core/reader/BookStats`) :
+     temps, pages, jours, pourcentage et fin estimée (progrès par jour de calendrier entre la première et la
+     dernière lecture). Seule la lecture dans SumiFlow compte (pas celle de KOReader).
+   - Apprendre : le rappel de 20 h dit aussi les cartes à revoir de tous les paquets, Vocabulaire compris
+     (`StreakReminder.note`, titre « Cartes à revoir » quand la série est déjà gardée). Pas vu sur le téléphone
+     (il faut attendre 20 h).
+   - Accueil : deuxième ligne sous la série : « Semaine : 4 / 5 jours · 12 cartes à revoir » (`HomeStats.more`,
+     `LearnStore.due`).
+   - Objectif de la semaine (`core/learn/WeekGoal`, du lundi au dimanche, 3 à 7 jours, 5 par défaut, fichier
+     `Apprendre/.suivi/objectif-semaine`) : ligne dans la carte du jeu (Apprendre et Statistiques), un toucher le
+     change.
+   - SumiFlow : « Mode d'affichage : Page / Continu » dans l'onglet de l'interligne du menu du bas (clé `scroll`).
+     En continu, le chapitre est une seule colonne ; une « page » est un écran moins 48 px, revus en haut de la
+     suivante. Le doigt fait glisser le texte, un lancer le jette (`FreeScroll`) ; à l'arrêt, la page à l'écran
+     devient la position (`sumiShown`). Toucher à droite ou à gauche : un écran de plus ou de moins. Un lancer
+     au bout du chapitre passe au chapitre suivant ou précédent. Changer de mode garde les mêmes mots.
+     Limites : le texte passe sous la barre d'état en bas ; le nombre de pages du livre reste estimé avec les
+     pages du mode Page.
 
 Idée encore ouverte : lecture à voix haute des phrases des leçons (pas de voix roumaine sur Android 4.4).

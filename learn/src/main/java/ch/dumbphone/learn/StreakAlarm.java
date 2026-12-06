@@ -12,8 +12,8 @@ import ch.dumbphone.core.learn.StreakReminder;
 import java.util.TimeZone;
 
 /**
- * The evening reminder of the streak: an alarm at 20 h each day; when the streak is not yet kept today, a
- * notification says it is in danger, and a touch opens Apprendre. The alarm is planned again at each reminder,
+ * The evening reminder: an alarm at 20 h each day; a notification says when the streak is not yet kept today and
+ * how many cards are due, and a touch opens Apprendre. The alarm is planned again at each reminder,
  * after the phone starts, and each time the home screen opens.
  */
 public class StreakAlarm extends BroadcastReceiver {
@@ -41,17 +41,17 @@ public class StreakAlarm extends BroadcastReceiver {
         }).start();
     }
 
-    /** Off the main thread: the game reads the reading journal. */
+    /** Off the main thread: the game reads the reading journal, and every deck is read for the cards due. */
     private static void remind(Context context) {
-        String text = StreakReminder.text(LearnStore.game(context), LearnStore.today());
-        if (text != null) show(context, text);
+        String[] note = StreakReminder.note(LearnStore.game(context), LearnStore.today(), LearnStore.due());
+        if (note != null) show(context, note[0], note[1]);
     }
 
-    private static void show(Context context, String text) {
+    private static void show(Context context, String title, String text) {
         Intent learn = new Intent(context, LearnActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         Notification note = new Notification.Builder(context)
                 .setSmallIcon(android.R.drawable.ic_popup_reminder)
-                .setContentTitle(StreakReminder.TITLE)
+                .setContentTitle(title)
                 .setContentText(text)
                 .setStyle(new Notification.BigTextStyle().bigText(text))
                 .setContentIntent(PendingIntent.getActivity(context, 0, learn, PendingIntent.FLAG_UPDATE_CURRENT))

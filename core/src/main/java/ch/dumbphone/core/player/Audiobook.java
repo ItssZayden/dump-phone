@@ -9,6 +9,7 @@ import java.util.List;
 /** A book made of chapter files, and the arithmetic of moving through it. */
 public final class Audiobook {
     private static final String MUSIC = "music:";
+    private static final String PODCAST = "podcast:";
 
     /** Stable identity: positions are saved under it. */
     public final String title;
@@ -34,6 +35,11 @@ public final class Audiobook {
     /** A play queue of songs, in the order given (album order, or shuffled). */
     public static Audiobook music(String name, String author, List<Chapter> songs) {
         return new Audiobook(MUSIC + name, author, name, new ArrayList<>(songs));
+    }
+
+    /** Where the speed is kept: the book's own, or one for all the episodes of a show. */
+    public String speedKey() {
+        return title.startsWith(PODCAST) ? PODCAST + author : title;
     }
 
     public boolean isMusic() {

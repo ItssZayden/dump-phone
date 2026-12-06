@@ -21,6 +21,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import android.text.TextUtils;
 import android.widget.TextView;
 import android.widget.Toast;
 import ch.dumbphone.core.dict.Dictionaries;
@@ -34,6 +35,7 @@ import ch.dumbphone.core.menu.TouchMenu;
 import ch.dumbphone.core.reader.BookLink;
 import ch.dumbphone.core.reader.BookPages;
 import ch.dumbphone.core.reader.BookPosition;
+import ch.dumbphone.core.reader.BookStats;
 import ch.dumbphone.core.reader.BookSearch;
 import ch.dumbphone.core.reader.Comfort;
 import ch.dumbphone.core.reader.Bookmark;
@@ -68,6 +70,7 @@ import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.List;
 import java.util.Locale;
+import java.util.TimeZone;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -82,6 +85,9 @@ public class BookActivity extends ReaderActivity implements ReaderMenu.Listener,
     private final LayoutAnchor kept = new LayoutAnchor();
 
     private ReaderSettings settings;
+    /** Continuous mode: the chapter is one long column the finger moves freely. */
+    private boolean scrolling;
+    private FreeScroll freeScroll;
     private File file;
     private EpubBook book;
     private WebView web;
@@ -151,6 +157,7 @@ public class BookActivity extends ReaderActivity implements ReaderMenu.Listener,
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
         store = new ReaderStore(this);
         settings = store.settings();
+        scrolling = store.scrolling();
         status = store.status();
         comfort = store.comfort();
         useWindow();
@@ -281,14 +288,66 @@ public class BookActivity extends ReaderActivity implements ReaderMenu.Listener,
             }
 
             @Override public boolean onFling(MotionEvent a, MotionEvent b, float vx, float vy) {
-                return a != null && flung(a.getX(), a.getY(), Swipe.of(b.getX() - a.getX(), b.getY() - a.getY(), vx, vy));
+                if (a == null) return false;
+                Swipe swipe = Swipe.of(b.getX() - a.getX(), b.getY() - a.getY(), vx, vy);
+                return flung(a.getX(), a.getY(), swipe) || flungDown(swipe, vy);
+            }
+
+            @Override public boolean onScroll(MotionEvent a, MotionEvent b, float dx, float dy) {
+                if (scrolling) freeScroll.drag(dy);
+                return scrolling;
             }
 
             @Override public void onLongPress(MotionEvent e) {
                 web.evaluateJavascript("sumiPick(" + e.getX() + "," + e.getY() + "," + web.getWidth() + ")", null);
             }
         });
-        web.setOnTouchListener((v, e) -> detector.onTouchEvent(e) || true);
+        freeScroll = new FreeScroll(web, () -> web.evaluateJavascript("sumiShown()", this::scrolledTo));
+        web.setOnTouchListener((v, e) -> touched(detector, e));
+    }
+
+    /** Every touch is the reader's; in continuous mode, the chapter may go on moving after the finger is lifted. */
+    private boolean touched(GestureDetector detector, MotionEvent e) {
+        detector.onTouchEvent(e);
+        if (scrolling && e.getActionMasked() == MotionEvent.ACTION_UP) freeScroll.watch();
+        return true;
+    }
+
+    /** In continuous mode, a fling up or down throws the chapter; at its end, it turns to the next or previous. */
+    private boolean flungDown(Swipe swipe, float vy) {
+        boolean throwing = scrolling && isVertical(swipe);
+        if (throwing) throwOrTurn(swipe, vy);
+        return throwing;
+    }
+
+    private void throwOrTurn(Swipe swipe, float vy) {
+        if (!freeScroll.fling(vy)) turnPast(swipe);
+    }
+
+    private static boolean isVertical(Swipe swipe) {
+        return swipe == Swipe.UP || swipe == Swipe.DOWN;
+    }
+
+    private void turnPast(Swipe swipe) {
+        if (swipe == Swipe.UP) next(); else previous();
+    }
+
+    /** The chapter stopped moving: the page on screen is the place reached, without moving it again. */
+    private void scrolledTo(String shown) {
+        int at = pageOrNone(shown);
+        if (isOtherPage(at)) landOn(at);
+    }
+
+    private static int pageOrNone(String shown) {
+        try {
+            return Integer.parseInt(shown.trim());
+        } catch (NumberFormatException changing) {
+            return -1;
+        }
+    }
+
+    private boolean isOtherPage(int at) {
+        return at != page && at >= 0 && at < pages;
     }
 
     /**
@@ -366,6 +425,11 @@ public class BookActivity extends ReaderActivity implements ReaderMenu.Listener,
 
     /** Called by the page script from the browser's own thread. */
     private final class Pager {
+        /** Read by the page script on its own thread: the field may be changing on the main one. */
+        @JavascriptInterface public boolean scrolling() {
+            return scrolling;
+        }
+
         @JavascriptInterface public void laidOut(final int count, final int anchorPage) {
             runOnUiThread(() -> laidOutAs(count, anchorPage));
         }
@@ -431,10 +495,15 @@ public class BookActivity extends ReaderActivity implements ReaderMenu.Listener,
     }
 
     private void show(int index) {
+        landOn(index);
+        web.evaluateJavascript("sumiGo(" + index + ")", null);
+    }
+
+    /** The page {@code index} is the reader's place: kept, logged, and told in the bar under it. */
+    private void landOn(int index) {
         speed = speed.read(logReading());
         page = index;
         kept.laidOut(index);
-        web.evaluateJavascript("sumiGo(" + index + ")", null);
         BookPosition at = here();
         overall = BookPosition.overall(book.sizes, at);
         store.savePosition(key, at.encode(), overall);
@@ -1012,6 +1081,17 @@ public class BookActivity extends ReaderActivity implements ReaderMenu.Listener,
         store.saveMenuActivation(chosen);
     }
 
+    @Override public boolean scrolling() {
+        return scrolling;
+    }
+
+    /** The chapter is laid out again, at the same words, in the mode chosen. */
+    @Override public void scrolling(boolean on) {
+        scrolling = on;
+        store.saveScrolling(on);
+        relayout();
+    }
+
     @Override public String timerLeft() {
         long left = timerEnd - System.currentTimeMillis();
         return left > 0 ? Durations.clock(left) : "";
@@ -1042,5 +1122,11 @@ public class BookActivity extends ReaderActivity implements ReaderMenu.Listener,
         BookDialogs.text(this, "Infos sur le livre", "Titre : " + book.pack.title + "\nAuteurs : " + book.pack.author
                 + "\nNom du fichier : " + file.getName() + "\nDossier : " + file.getParent()
                 + "\nTaille : " + (file.length() + 1023) / 1024 + " Ko\nPages : " + pagesNow().total());
+    }
+
+    /** From SumiFlow's reading log only: KOReader's time is not in it. */
+    @Override public void bookStats() {
+        BookStats stats = BookStats.of(Streams.text(SumiFiles.log()), key, TimeZone.getDefault());
+        BookDialogs.text(this, "Statistiques de lecture", TextUtils.join("\n", stats.lines(System.currentTimeMillis())));
     }
 }

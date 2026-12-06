@@ -129,4 +129,12 @@ public class AudiobookTest {
         assertEquals(0, empty.totalMs());
         assertEquals(0.0, empty.progress(Position.START), 1e-9);
     }
+
+    @Test public void eachBookKeepsItsSpeedAndEachShowOneForAllItsEpisodes() {
+        assertEquals("Candide", BOOK.speedKey());
+        Audiobook first = new Episode("Le Show", "/p/a.mp3", "a.mp3", "A", 1, 0).asAudiobook();
+        Audiobook second = new Episode("Le Show", "/p/b.mp3", "b.mp3", "B", 1, 0).asAudiobook();
+        assertEquals("podcast:Le Show", first.speedKey());
+        assertEquals(first.speedKey(), second.speedKey());
+    }
 }

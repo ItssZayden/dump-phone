@@ -1,17 +1,37 @@
-// SumiFlow's page script: lays the chapter out in columns as wide as the screen (one column per page),
-// tells the app how many pages it made (and on which page the #anchor of the address is), moves from page
+// SumiFlow's page script: lays the chapter out in columns as wide as the screen (one column per page), or, in
+// continuous mode, as one long column where a page is a screen less a strip seen again; tells the app how many pages
+// it made (and on which page the #anchor of the address is), moves from page
 // to page when the app asks, and highlights the words of a search.
 (function () {
     var XHTML = 'http://www.w3.org/1999/xhtml';
     // The app sends search words without accents; each plain letter also matches its accented forms.
     var ACCENTS = {a: 'aàâä', e: 'eéèêë', i: 'iîï', o: 'oôö', u: 'uùûü', c: 'cç', y: 'yÿ'};
 
+    // Asked once per chapter: changing the mode loads the chapter again.
+    var SCROLLING = Sumi.scrolling();
+    // In continuous mode, the bottom of a screen shows again at the top of the next.
+    var SEEN_AGAIN = 48;
+
     function width() {
         return window.innerWidth;
     }
 
+    // The length of a page along the way the text goes: across, or down in continuous mode.
+    function step() {
+        return SCROLLING ? Math.max(1, window.innerHeight - SEEN_AGAIN) : width();
+    }
+
+    function offset() {
+        return SCROLLING ? window.pageYOffset : window.pageXOffset;
+    }
+
+    // The page a box on screen starts on.
+    function pageAt(rect) {
+        return Math.floor(((SCROLLING ? rect.top : rect.left) + offset()) / step());
+    }
+
     function pageOf(element) {
-        return Math.floor((element.getBoundingClientRect().left + window.pageXOffset) / width());
+        return pageAt(element.getBoundingClientRect());
     }
 
     // The address may name an element of the chapter, or "sumi-char-N": the Nth character of its text,
@@ -74,7 +94,7 @@
             range.setStart(flat.places[i].node, flat.places[i].offset);
             range.setEnd(flat.places[i].node, flat.places[i].offset + 1);
             var rect = range.getClientRects()[0];
-            if (rect && rect.width > 0) return Math.floor((rect.left + window.pageXOffset) / width());
+            if (rect && rect.width > 0) return pageAt(rect);
         }
         return -1;
     }
@@ -83,7 +103,7 @@
     // Pages follow the text's order, so it is found by halving.
     window.sumiFirstChar = function () {
         var flat = flatText();
-        var shown = Math.round(window.pageXOffset / width());
+        var shown = window.sumiShown();
         var low = 0, high = flat.places.length;
         while (low < high) {
             var middle = (low + high) >> 1;
@@ -93,7 +113,27 @@
         return low < flat.places.length ? low : -1;
     };
 
+    // The page on screen; in continuous mode the reader scrolls freely: the nearest page, the last at the end.
+    window.sumiShown = function () {
+        if (!SCROLLING) return Math.round(offset() / step());
+        var end = lastScroll();
+        return offset() >= end - 1 ? Math.ceil(end / step()) : Math.round(offset() / step());
+    };
+
+    function lastScroll() {
+        return Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+    }
+
+    // One long column: the page as high as its text, the window free to move down it.
+    function layoutDown() {
+        document.documentElement.style.height = 'auto';
+        document.documentElement.style.overflow = 'visible';
+        document.body.style.height = 'auto';
+        Sumi.laidOut(Math.ceil(lastScroll() / step()) + 1, anchorPage());
+    }
+
     function layout() {
+        if (SCROLLING) return layoutDown();
         var body = document.body;
         var style = window.getComputedStyle(body);
         var sides = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
@@ -171,7 +211,8 @@
     }
 
     window.sumiGo = function (page) {
-        window.scrollTo(page * width(), 0);
+        if (SCROLLING) window.scrollTo(0, Math.min(page * step(), lastScroll()));
+        else window.scrollTo(page * width(), 0);
     };
 
     // Highlights the words and tells the app the page of the one chosen (the nth in the chapter); if the

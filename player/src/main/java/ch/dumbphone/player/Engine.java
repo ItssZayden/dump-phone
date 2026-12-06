@@ -19,5 +19,8 @@ interface Engine {
     /** 1 is normal speed; the system player ignores it. */
     void setSpeed(float factor);
 
+    /** 1 is the full sound, 0 silence. */
+    void setVolume(float level);
+
     void release();
 }

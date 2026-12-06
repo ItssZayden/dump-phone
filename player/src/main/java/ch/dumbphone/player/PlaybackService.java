@@ -19,6 +19,7 @@ import ch.dumbphone.core.music.Repeat;
 import ch.dumbphone.core.player.Audiobook;
 import ch.dumbphone.core.player.Chapter;
 import ch.dumbphone.core.player.Position;
+import ch.dumbphone.core.player.SleepTimer;
 import ch.dumbphone.core.player.Speed;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -62,7 +63,7 @@ public class PlaybackService extends Service implements AudioManager.OnAudioFocu
     /** The folder or file the book was opened from, so the notification can reopen it; null for music. */
     private String source;
     private int chapter;
-    private long sleepAt;
+    private SleepTimer sleep = SleepTimer.OFF;
     private boolean shuffle;
     private Repeat repeat = Repeat.OFF;
     /** True between play() and pause(): the receiver is registered and the service is in the foreground. */
@@ -193,13 +194,18 @@ public class PlaybackService extends Service implements AudioManager.OnAudioFocu
         return queue.chapters().indexOf(song);
     }
 
-    /** Stops playback in {@code ms}; zero cancels. */
-    void sleepIn(long ms) {
-        sleepAt = ms == 0 ? 0 : SystemClock.elapsedRealtime() + ms;
+    /** The {@code which}th of {@link SleepTimer#LABELS}; the sound comes back in full. */
+    void sleepWith(int which) {
+        sleep = SleepTimer.chosen(which, SystemClock.elapsedRealtime());
+        engine.setVolume(1f);
     }
 
-    long sleepRemaining() {
-        return sleepAt == 0 ? 0 : Math.max(0, sleepAt - SystemClock.elapsedRealtime());
+    String sleepLabel() {
+        return sleep.label(SystemClock.elapsedRealtime());
+    }
+
+    boolean sleepIsOn() {
+        return sleep.isOn();
     }
 
     /** Loading a new chapter resets the player, so sound resumes only if a session is active. */
@@ -214,12 +220,12 @@ public class PlaybackService extends Service implements AudioManager.OnAudioFocu
     }
 
     Speed speed() {
-        return positions.speed();
+        return positions.speed(book);
     }
 
-    /** Next speed for books and podcasts; the chapter reopens where it was, in the engine that suits. */
+    /** Next speed for this book or show; the chapter reopens where it was, in the engine that suits. */
     void cycleSpeed() {
-        positions.setSpeed(speed().next());
+        positions.setSpeed(book, speed().next());
         Position at = position();
         load(at);
         resumeIfActive();
@@ -285,16 +291,20 @@ public class PlaybackService extends Service implements AudioManager.OnAudioFocu
 
     private void onTick() {
         save();
-        if (sleepDue()) {
-            sleepAt = 0;
-            pause();
+        long now = SystemClock.elapsedRealtime();
+        engine.setVolume(sleep.volume(now));
+        if (sleep.due(now)) {
+            sleepEnds();
             return;
         }
         handler.postDelayed(tick, TICK_MS);
     }
 
-    private boolean sleepDue() {
-        return sleepAt != 0 && sleepRemaining() == 0;
+    /** The timer is used once; the next play has the full sound. */
+    private void sleepEnds() {
+        sleep = SleepTimer.OFF;
+        pause();
+        engine.setVolume(1f);
     }
 
     private void save() {
@@ -309,6 +319,10 @@ public class PlaybackService extends Service implements AudioManager.OnAudioFocu
             return;
         }
         load(new Position(next, 0));
+        if (sleep.atChapterEnd) {
+            sleepEnds();
+            return;
+        }
         engine.start();
         startForeground(NOTIFICATION, notification());
     }

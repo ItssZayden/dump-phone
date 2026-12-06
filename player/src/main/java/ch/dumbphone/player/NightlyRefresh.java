@@ -12,7 +12,7 @@ import ch.dumbphone.core.podcast.Nightly;
 import java.util.TimeZone;
 
 /**
- * Refreshes the podcasts at 03:00, only on Wi-Fi. The alarm is set again after each run and after the
+ * Refreshes the podcasts at 03:00, only on Wi-Fi, then downloads the new episodes of the week. The alarm is set again after each run and after the
  * phone restarts. The receiver wakes up; the service does the network work off the main thread.
  */
 public class NightlyRefresh extends BroadcastReceiver {
@@ -37,7 +37,9 @@ public class NightlyRefresh extends BroadcastReceiver {
         }
 
         @Override protected void onHandleIntent(Intent intent) {
-            if (onWifi(this)) Podcasts.refreshAll(this);
+            if (!onWifi(this)) return;
+            Podcasts.refreshAll(this);
+            Podcasts.downloadNew(this, new Positions(this));
         }
 
         private static boolean onWifi(Context context) {

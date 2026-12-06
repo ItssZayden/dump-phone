@@ -26,8 +26,8 @@ final class BottomMenu extends LinearLayout {
 
     /** The height of one option's row. */
     static final int ROW_DP = 50;
-    /** The most this menu takes: two rows and the tabs. */
-    static final int MOST_DP = 2 * ROW_DP + 56;
+    /** The most this menu takes: three rows (the margins) and the tabs. */
+    static final int MOST_DP = 3 * ROW_DP + 56;
 
     private final ConfigMenu menu;
     private final Listener listener;

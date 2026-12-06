@@ -19,6 +19,7 @@ import ch.dumbphone.core.Durations;
 import ch.dumbphone.core.player.Audiobook;
 import ch.dumbphone.core.player.Chapter;
 import ch.dumbphone.core.player.Position;
+import ch.dumbphone.core.player.SleepTimer;
 import ch.dumbphone.ui.ArtView;
 import ch.dumbphone.ui.Async;
 import ch.dumbphone.ui.Font;
@@ -41,8 +42,6 @@ public class PlayerActivity extends ThemedActivity {
     static final String EXTRA_NAME = "name";
     static final String EXTRA_ARTIST = "artist";
     static final String EXTRA_SHUFFLE = "shuffle";
-    private static final long[] SLEEP_MINUTES = {0, 15, 30, 45, 60};
-    private static final String[] SLEEP_LABELS = {"Désactivé", "15 min", "30 min", "45 min", "1 h"};
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Runnable refresh = new Runnable() {
@@ -314,7 +313,7 @@ public class PlayerActivity extends ThemedActivity {
         elapsed.setText(Durations.clock(at.offsetMs));
         left.setText("-" + Durations.clock(Math.max(0, chapter.durationMs - at.offsetMs)));
         playPause.setPlaying(service.isPlaying());
-        showTimer(service.sleepRemaining());
+        showTimer();
         showMusicModes();
         speedButton.setText(service.speed().label);
     }
@@ -335,14 +334,9 @@ public class PlayerActivity extends ThemedActivity {
         repeatButton.setText(service.repeat().label);
     }
 
-    private void showTimer(long remainingMs) {
-        if (remainingMs == 0) {
-            timer.setText("Minuteur");
-            timer.setTextColor(Palette.SECONDARY);
-            return;
-        }
-        timer.setText("Arrêt dans " + Durations.human(remainingMs / 1000 + 59));
-        timer.setTextColor(Palette.ACCENT);
+    private void showTimer() {
+        timer.setText(service.sleepLabel());
+        timer.setTextColor(service.sleepIsOn() ? Palette.ACCENT : Palette.SECONDARY);
     }
 
     private void seekWithinChapter(float fraction) {
@@ -368,9 +362,9 @@ public class PlayerActivity extends ThemedActivity {
     private void showSleepChoices() {
         if (service == null) return;
         new AlertDialog.Builder(this, Palette.dialogTheme())
-                .setTitle("Arrêter la lecture dans")
-                .setItems(SLEEP_LABELS, (d, which) -> {
-                    service.sleepIn(SLEEP_MINUTES[which] * 60_000);
+                .setTitle("Arrêter la lecture")
+                .setItems(SleepTimer.LABELS, (d, which) -> {
+                    service.sleepWith(which);
                     showState();
                 })
                 .show();

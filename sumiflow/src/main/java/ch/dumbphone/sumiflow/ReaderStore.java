@@ -13,6 +13,7 @@ import ch.dumbphone.core.reader.PageCrop;
 import ch.dumbphone.core.reader.ReaderSettings;
 import ch.dumbphone.core.reader.StatusBar;
 import ch.dumbphone.core.shelf.Recent;
+import ch.dumbphone.ui.PrefsCopy;
 import java.io.File;
 import java.util.List;
 
@@ -24,6 +25,7 @@ final class ReaderStore {
 
     ReaderStore(Context context) {
         prefs = context.getSharedPreferences("sumiflow", Context.MODE_PRIVATE);
+        PrefsCopy.attach(prefs, "sumiflow");
     }
 
     ReaderSettings settings() {
@@ -76,6 +78,15 @@ final class ReaderStore {
 
     void saveMenuActivation(MenuActivation chosen) {
         prefs.edit().putBoolean("menu-tap", chosen.tap).putBoolean("menu-swipe", chosen.swipe).apply();
+    }
+
+    /** KOReader's « Mode d'affichage »: pages (the default) or continuous. */
+    boolean scrolling() {
+        return prefs.getBoolean("scroll", false);
+    }
+
+    void saveScrolling(boolean on) {
+        prefs.edit().putBoolean("scroll", on).apply();
     }
 
     /** Null before the first reading. */

@@ -55,6 +55,10 @@ final class BookMenu {
 
         void menuActivation(MenuActivation chosen);
 
+        boolean scrolling();
+
+        void scrolling(boolean on);
+
         /** Time left on the timer, as "0:12:00"; empty when it is off. */
         String timerLeft();
 
@@ -71,6 +75,8 @@ final class BookMenu {
         void lastSearch();
 
         void bookInfo();
+
+        void bookStats();
 
         void close();
     }
@@ -107,18 +113,26 @@ final class BookMenu {
                 ConfigMenu.Tab.of("appbar.crop",
                         ConfigMenu.Option.progress("Marges G/D", ReaderSettings.marginLabels(), d.margin,
                                 () -> reader.settings().margin, at -> reader.apply(reader.settings().withMargin(at))),
-                        ConfigMenu.Option.progress("Marges Haut/Bas", ReaderSettings.verticalLabels(), d.vertical,
-                                () -> reader.settings().vertical,
-                                at -> reader.apply(reader.settings().withVertical(at)))),
-                ConfigMenu.Tab.of("appbar.pageview", ConfigMenu.Option.progress("Interligne",
-                        ReaderSettings.spacingLabels(), d.spacing, () -> reader.settings().spacing,
-                        at -> reader.apply(reader.settings().withSpacing(at)))),
-                ConfigMenu.Tab.of("appbar.textsize", ConfigMenu.Option.progress("Taille de la police",
-                        ReaderSettings.sizeLabels(), d.size, () -> reader.settings().size,
-                        at -> reader.apply(reader.settings().withSize(at - reader.settings().size)))),
-                ConfigMenu.Tab.of("appbar.contrast", ConfigMenu.Option.toggle("Épaisseur de la police",
-                        ReaderSettings.weightLabels(), d.weight, () -> reader.settings().weight,
-                        at -> reader.apply(reader.settings().withWeight(at)))));
+                        ConfigMenu.Option.progress("Marge du haut", ReaderSettings.verticalLabels(), d.vertical,
+                                () -> reader.settings().vertical, at -> reader.apply(reader.settings().withTop(at))),
+                        ConfigMenu.Option.progress("Marge du bas", ReaderSettings.verticalLabels(), d.bottom,
+                                () -> reader.settings().bottom, at -> reader.apply(reader.settings().withBottom(at)))),
+                ConfigMenu.Tab.of("appbar.pageview",
+                        ConfigMenu.Option.toggle("Mode d’affichage", new String[] {"Page", "Continu"}, 0,
+                                () -> reader.scrolling() ? 1 : 0, at -> reader.scrolling(at == 1)),
+                        ConfigMenu.Option.progress("Interligne", ReaderSettings.spacingLabels(), d.spacing,
+                                () -> reader.settings().spacing, at -> reader.apply(reader.settings().withSpacing(at)))),
+                ConfigMenu.Tab.of("appbar.textsize",
+                        ConfigMenu.Option.progress("Taille de la police", ReaderSettings.sizeLabels(), d.size,
+                                () -> reader.settings().size,
+                                at -> reader.apply(reader.settings().withSize(at - reader.settings().size))),
+                        ConfigMenu.Option.toggle("Espacement des mots", ReaderSettings.wordLabels(), d.words,
+                                () -> reader.settings().words, at -> reader.apply(reader.settings().withWords(at)))),
+                ConfigMenu.Tab.of("appbar.contrast",
+                        ConfigMenu.Option.progress("Contraste", ReaderSettings.contrastLabels(), d.contrast,
+                                () -> reader.settings().contrast, at -> reader.apply(reader.settings().withContrast(at))),
+                        ConfigMenu.Option.toggle("Épaisseur de la police", ReaderSettings.weightLabels(), d.weight,
+                                () -> reader.settings().weight, at -> reader.apply(reader.settings().withWeight(at)))));
     }
 
     private List<MenuItem> navigation() {
@@ -245,7 +259,8 @@ final class BookMenu {
 
     private List<MenuItem> main() {
         return Arrays.asList(
-                MenuItem.of("Infos sur le livre", reader::bookInfo).separator(),
+                MenuItem.of("Infos sur le livre", reader::bookInfo),
+                MenuItem.of("Statistiques de lecture", reader::bookStats).separator(),
                 MenuItem.of("Quitter", reader::close));
     }
 }

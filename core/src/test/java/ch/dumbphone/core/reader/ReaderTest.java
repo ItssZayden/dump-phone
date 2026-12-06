@@ -65,7 +65,7 @@ public class ReaderTest {
         assertEquals(ReaderSettings.SIZES.length - 1, s.withSize(+99).size);
         assertEquals(0, s.withSize(-99).size);
         ReaderSettings all = s.withSpacing(7).withMargin(8).withVertical(0).withWeight(3);
-        assertEquals("v2 NOTO_SERIF 6 7 8 0 3 1", all.encode());
+        assertEquals("v3 NOTO_SERIF 6 7 8 0 3 1 0 1 2", all.encode());
         assertEquals(all.encode(), ReaderSettings.decode(all.encode()).encode());
         assertEquals(s.encode(), s.withSpacing(99).withMargin(-1).withVertical(99).withWeight(-1).encode());
         assertEquals(ReaderFont.INTER, s.withFont(ReaderFont.INTER).font);
@@ -98,9 +98,9 @@ public class ReaderTest {
         String css = ReaderCss.of(s, 0xFFF6F0E6, 0xFF2B2420, 0xFFAF52DE);
         assertTrue(css.contains("font-size: " + ReaderSettings.SIZES[s.size] + "px !important"));
         assertTrue(css.contains("line-height: " + ReaderSettings.SPACINGS[s.spacing] + " !important"));
-        assertTrue(css.contains("padding: 20px 20px;"));
-        assertTrue(ReaderCss.of(s.withVertical(1).withMargin(0), 0, 0, 0).contains("padding: 4px 4px;"));
-        assertTrue(ReaderCss.of(s.withVertical(0).withMargin(8), 0, 0, 0).contains("padding: 0px 44px;"));
+        assertTrue(css.contains("padding: 20px 20px 20px;"));
+        assertTrue(ReaderCss.of(s.withVertical(1).withMargin(0), 0, 0, 0).contains("padding: 4px 4px 4px;"));
+        assertTrue(ReaderCss.of(s.withVertical(0).withMargin(8), 0, 0, 0).contains("padding: 0px 44px 0px;"));
         assertFalse(css.contains("text-stroke"));
         assertTrue(ReaderCss.of(s.withWeight(2), 0, 0, 0).contains("body, body * { -webkit-text-stroke: 0.4px; }"));
         assertTrue(css.contains("background: #f6f0e6"));
@@ -124,6 +124,58 @@ public class ReaderTest {
         assertTrue(left.nextAlignment().justified);
         assertFalse(left.withSize(1).withSpacing(0).withMargin(0).withVertical(0).withWeight(1)
                 .withFont(ReaderFont.INTER).justified);
+    }
+
+    @Test public void theTopAndTheBottomMarginsAreSetApartOrTogether() {
+        ReaderSettings s = ReaderSettings.DEFAULT;
+        assertEquals(s.vertical, s.bottom);
+        ReaderSettings apart = s.withTop(1).withBottom(6);
+        assertEquals(1, apart.vertical);
+        assertEquals(6, apart.bottom);
+        assertEquals("4 px", apart.verticalLabel());
+        assertEquals("28 px", apart.bottomLabel());
+        assertTrue(ReaderCss.of(apart.withMargin(0), 0, 0, 0).contains("padding: 4px 4px 28px;"));
+        ReaderSettings together = apart.withVertical(2);
+        assertEquals(2, together.vertical);
+        assertEquals(2, together.bottom);
+        assertEquals(apart.encode(), apart.withBottom(99).withTop(-1).encode());
+        assertEquals(apart.encode(), ReaderSettings.decode(apart.encode()).encode());
+    }
+
+    @Test public void wordSpacingWidensOrNarrowsTheGapsBetweenWords() {
+        ReaderSettings s = ReaderSettings.DEFAULT;
+        assertEquals(new String[] {"Petit", "Moyen", "Grand"}.length, ReaderSettings.wordLabels().length);
+        assertEquals("Moyen", ReaderSettings.wordLabels()[s.words]);
+        assertFalse(ReaderCss.of(s, 0, 0, 0).contains("word-spacing"));
+        assertTrue(ReaderCss.of(s.withWords(0), 0, 0, 0).contains("body, body * { word-spacing: -0.08em !important; }"));
+        assertTrue(ReaderCss.of(s.withWords(2), 0, 0, 0).contains("body, body * { word-spacing: 0.15em !important; }"));
+        assertEquals(s.encode(), s.withWords(3).withWords(-1).encode());
+    }
+
+    @Test public void contrastFadesTheTextTowardThePageOrMakesItFullyDarkOrLight() {
+        ReaderSettings s = ReaderSettings.DEFAULT;
+        assertEquals("Normal", ReaderSettings.contrastLabels()[s.contrast]);
+        assertEquals(4, ReaderSettings.contrastLabels().length);
+        int paper = 0xFFF6F0E6;
+        int ink = 0xFF2B2420;
+        assertTrue(ReaderCss.of(s, paper, ink, 0).contains("color: #2b2420 !important"));
+        assertTrue(ReaderCss.of(s.withContrast(3), paper, ink, 0xFF123456).contains("color: #000000 !important"));
+        assertTrue(ReaderCss.of(s.withContrast(0), paper, ink, 0).contains("color: #726b65 !important"));
+        assertTrue(ReaderCss.of(s.withContrast(1), paper, ink, 0).contains("color: #504944 !important"));
+        assertTrue(ReaderCss.of(s.withContrast(3), 0xFF000000, 0xFFB4B4B4, 0).contains("color: #ffffff !important"));
+        // a page just at the middle grey, or a dark one, counts as dark: the text is white
+        assertTrue(ReaderCss.of(s.withContrast(3), 0xFF808080, ink, 0xFF123456).contains("color: #ffffff !important"));
+        assertTrue(ReaderCss.of(s.withContrast(3), 0xFF202020, ink, 0xFF123456).contains("color: #ffffff !important"));
+        assertTrue(ReaderCss.of(s.withContrast(3), 0xFF818080, ink, 0xFF123456).contains("color: #000000 !important"));
+        assertEquals(s.encode(), s.withContrast(4).withContrast(-1).encode());
+    }
+
+    @Test public void settingsKeptBeforeTheNewStepsKeepTheirValues() {
+        ReaderSettings old = ReaderSettings.decode("v2 INTER 6 7 8 2 3 0");
+        assertEquals("v3 INTER 6 7 8 2 3 0 2 1 2", old.encode());
+        assertEquals(ReaderSettings.DEFAULT.encode(), ReaderSettings.decode("v2 INTER 6 7 8 2 3 0 1").encode());
+        assertEquals(ReaderSettings.DEFAULT.encode(), ReaderSettings.decode("v3 INTER 6 7 8 2 3 0 2 9 2").encode());
+        assertEquals(ReaderSettings.DEFAULT.encode(), ReaderSettings.decode("v3 INTER 6 7 8 2 3 0 2 1 x").encode());
     }
 
     // --- taps
