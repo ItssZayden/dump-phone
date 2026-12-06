@@ -135,15 +135,15 @@ final class Podcasts {
         }
     }
 
-    /** With the option on, removes episodes heard to the end more than seven days ago. */
+    /** Removes episodes heard to the end longer ago than the days chosen. */
     static void deleteOldListened(Positions positions, List<Episode> episodes) {
         long now = System.currentTimeMillis();
-        boolean on = positions.autoDelete();
-        for (Episode e : episodes) deleteIfOld(e, on, positions.finishedAt(Episode.key(e.show, e.fileName)), now);
+        int days = positions.keepDays();
+        for (Episode e : episodes) deleteIfOld(e, days, positions.finishedAt(Episode.key(e.show, e.fileName)), now);
     }
 
-    private static void deleteIfOld(Episode episode, boolean on, long finishedAt, long now) {
-        if (Listened.shouldDelete(on, finishedAt, now)) new File(episode.path).delete();
+    private static void deleteIfOld(Episode episode, int keepDays, long finishedAt, long now) {
+        if (Listened.shouldDelete(keepDays, finishedAt, now)) new File(episode.path).delete();
     }
 
     /** Episodes from the last fetched feed; none until the first refresh. */

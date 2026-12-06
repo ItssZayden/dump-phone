@@ -70,8 +70,8 @@ public class NewRulesTest {
     }
 
     @Test public void listenedEpisodesGoAfterSevenDays() {
-        assertFalse(Listened.isExpired(0, 7 * DAY));
-        assertTrue(Listened.isExpired(0, 7 * DAY + 1));
+        assertFalse(Listened.shouldDelete(7, 1, 7 * DAY + 1));
+        assertTrue(Listened.shouldDelete(7, 1, 7 * DAY + 2));
     }
 
     @Test public void theListenedMarkIsSetOnceAtTheEnd() {
@@ -101,10 +101,10 @@ public class NewRulesTest {
     }
 
     @Test public void onlyEpisodesListenedLongAgoAreDeletedAndOnlyWhenAsked() {
-        assertTrue(Listened.shouldDelete(true, 1, 8 * DAY));
-        assertFalse(Listened.shouldDelete(false, 1, 8 * DAY));
-        assertFalse(Listened.shouldDelete(true, 0, 8 * DAY));
-        assertFalse(Listened.shouldDelete(true, 1, 2 * DAY));
+        assertTrue(Listened.shouldDelete(7, 1, 8 * DAY));
+        assertFalse(Listened.shouldDelete(Listened.NEVER, 1, 8 * DAY));
+        assertFalse(Listened.shouldDelete(7, 0, 8 * DAY));
+        assertFalse(Listened.shouldDelete(7, 1, 2 * DAY));
     }
 
     @Test public void anEpisodeAndItsPositionShareOneKey() {
@@ -163,6 +163,6 @@ public class NewRulesTest {
         assertEquals(0, AudioTracks.first(Arrays.asList("audio/mpeg")));
         assertEquals("  ·  Écouté", Listened.mark(1));
         long heard = 1_796_000_000_000L;
-        assertFalse(Listened.isExpired(heard, heard + DAY));
+        assertFalse(Listened.shouldDelete(7, heard, heard + DAY));
     }
 }

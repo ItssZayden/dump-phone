@@ -38,19 +38,46 @@ public final class PrefsCopy implements SharedPreferences.OnSharedPreferenceChan
         return new File(Environment.getExternalStorageDirectory(), ".dumbphone/" + name + "-reglages.tsv");
     }
 
-    /** Once per run of the app: takes the copy back into empty settings, or makes the first copy, then keeps it up to date. */
+    /**
+     * Once per run of the app: takes the copy back into empty settings, or makes the first copy, then keeps it up to
+     * date. At each call, settings asked back (see {@link #askBack}) replace the ones there are.
+     */
     public static synchronized void attach(SharedPreferences prefs, String name) {
-        if (ATTACHED.containsKey(name)) return;
+        PrefsCopy copy = ATTACHED.get(name);
+        if (copy == null) copy = attached(prefs, name);
+        copy.backIfAsked();
+    }
+
+    private static PrefsCopy attached(SharedPreferences prefs, String name) {
         PrefsCopy copy = new PrefsCopy(prefs, file(name));
         ATTACHED.put(name, copy);
         copy.start();
         prefs.registerOnSharedPreferenceChangeListener(copy);
+        return copy;
+    }
+
+    /** The copy was put back from a backup: the app takes all its settings from it the next time it reads them. */
+    public static void askBack(String name) {
+        try {
+            new FileOutputStream(mark(file(name))).close();
+        } catch (IOException notWritten) {
+            // The settings stay as they are; the copy is still there for a new install.
+        }
+    }
+
+    private static File mark(File copy) {
+        return new File(copy.getPath() + ".reprendre");
     }
 
     /** Empty settings come back from the copy; settings with no copy yet get one now. */
     private void start() {
-        if (prefs.getAll().isEmpty()) restore();
+        if (prefs.getAll().isEmpty()) restore(prefs.edit());
         else if (!file.exists()) save();
+    }
+
+    /** The mark is taken away first: settings asked back come back once. */
+    private void backIfAsked() {
+        if (mark(file).delete()) restore(prefs.edit().clear());
     }
 
     @Override public void onSharedPreferenceChanged(SharedPreferences changed, String key) {
@@ -76,8 +103,7 @@ public final class PrefsCopy implements SharedPreferences.OnSharedPreferenceChan
         next.renameTo(file);
     }
 
-    private void restore() {
-        SharedPreferences.Editor editor = prefs.edit();
+    private void restore(SharedPreferences.Editor editor) {
         for (Map.Entry<String, Object> e : KeptPrefs.parse(Streams.text(file)).entrySet()) {
             put(editor, e.getKey(), e.getValue());
         }

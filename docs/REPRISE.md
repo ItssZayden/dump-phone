@@ -378,5 +378,24 @@ Une étape à la fois. Après chaque étape : tests, vérification sur le télé
    - Qualité : 702 tests dans `core`, crapper sous 10 (Android CC ≤ 3), dryer sans doublon, mutator : tous les
      mutants de `KeptPrefs`, `BookStats`, `SleepTimer`, `Audiobook`, `AutoDownload`, `WeekGoal`, `StreakReminder`
      et `HomeStats` tués.
+16. **Mode continu fini, épisodes effacés au choix, sauvegarde complète : faits, pas commités (6 décembre 2026),
+    même branche, vérifiés sur le téléphone.**
+   - SumiFlow, mode Continu : deux bandes de la couleur du fond, fixées à l'écran, gardent les marges du haut et du
+     bas (`pager.js`, `strip`) ; le texte n'arrive plus contre la barre du bas. Une « page » est l'écran entre les
+     bandes, moins 48 px revus. Le total du livre suit le mode (essai : 611 pages en Page, 678 en Continu).
+   - Onde : « Écoutés effacés : jamais / après 1, 3, 7, 14 ou 30 jours » (`Listened.KEEP_DAYS`, clé `keepDays`) à
+     la place de oui / non ; l'ancien « oui » devient 7 jours, « non » devient jamais.
+   - Accueil → Réglages → Sauvegarde : « Sauvegarder maintenant » et « Restaurer une sauvegarde »
+     (`core/backup/Backup`, `launcher/Backups`). Archive zip dans `Sauvegardes/dumbphone-AAAA-MM-JJ-hhmmss.zip` :
+     `.dumbphone/`, `Apprendre/` et `Podcasts/.abonnements.txt` (pas les livres, la musique ni les épisodes). Les 5
+     dernières restent. Une restauration sauvegarde d'abord les données actuelles ; elle ne remplace que les fichiers
+     de l'archive (un fichier créé depuis reste). Les chemins hors de ces dossiers sont refusés.
+   - Les réglages reviennent aussi dans une application ouverte : la restauration pose `{nom}-reglages.tsv.reprendre`,
+     et `PrefsCopy.attach` remplace alors les réglages par la copie (une seule fois).
+   - Déjà là avant, rien à faire : mot du dictionnaire → carte d'Apprendre (« Ajouter au vocabulaire »), temps du
+     chapitre (toucher la barre du bas : mode « Page du livre, temps du chapitre »), objectif de lecture par jour
+     (Statistiques et accueil).
+   - Qualité : 718 tests dans `core`, crapper sous 10 (Android CC ≤ 3), dryer sans doublon, mutator : tous les
+     mutants de `Backup` et `Listened` tués.
 
 Idée encore ouverte : lecture à voix haute des phrases des leçons (pas de voix roumaine sur Android 4.4).

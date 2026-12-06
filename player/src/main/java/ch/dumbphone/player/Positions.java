@@ -21,6 +21,7 @@ final class Positions {
     private static final int RECENT_KEPT = 12;
     private static final String SPEED = "speed";
     private static final String AUTO_DELETE = "autoDelete";
+    private static final String KEEP_DAYS = "keepDays";
     private static final String AUTO_DOWNLOAD = "autoDownload";
 
     private final SharedPreferences prefs;
@@ -69,12 +70,13 @@ final class Positions {
         prefs.edit().putString(SPEED + ":" + book.speedKey(), speed.name()).putString(SPEED, speed.name()).apply();
     }
 
-    boolean autoDelete() {
-        return prefs.getBoolean(AUTO_DELETE, false);
+    /** Days a listened episode stays; until chosen, the old on/off switch decides. */
+    int keepDays() {
+        return Listened.keepDays(prefs.getInt(KEEP_DAYS, -1), prefs.getBoolean(AUTO_DELETE, false));
     }
 
-    void setAutoDelete(boolean on) {
-        prefs.edit().putBoolean(AUTO_DELETE, on).apply();
+    void setKeepDays(int days) {
+        prefs.edit().putInt(KEEP_DAYS, days).apply();
     }
 
     /** New episodes downloaded at night; on until turned off. */
