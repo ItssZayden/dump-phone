@@ -152,6 +152,20 @@ public final class LearnProgress {
         return count;
     }
 
+    /** True when a freeze covered {@code day}. */
+    public boolean frozen(long day) {
+        return frozen.contains(day);
+    }
+
+    /** Every day with cards, reading, its goal reached or a freeze, in order. */
+    public Set<Long> days() {
+        Set<Long> days = new TreeSet<>(cards.keySet());
+        days.addAll(read.keySet());
+        days.addAll(reached);
+        days.addAll(frozen);
+        return days;
+    }
+
     /** Cards known over all days. */
     public int cardsKnown() {
         int known = 0;

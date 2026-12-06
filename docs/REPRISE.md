@@ -279,8 +279,8 @@ Une étape à la fois. Après chaque étape : tests, vérification sur le télé
    - Pas possible : carte du livre, réglages fins de style, plugins, historique, aide ; le signe exact de la batterie
      (police spéciale). La rotation refait l'écran : le menu se ferme et Retourner / Avancer s'oublient.
 
-11. **Menu du bas de KOReader, recherche, nuit automatique : faits, pas commités (5 décembre 2026), vérifiés sur le
-    téléphone avec L'Île au trésor.**
+11. **Menu du bas de KOReader, recherche, nuit automatique : faits, commités (`ab8d12f`), fusionnés dans `main`
+    (PR #1), vérifiés sur le téléphone avec L'Île au trésor.**
    - Core `menu/ConfigMenu` : onglets d'options, chaque option une rangée de boutons (« toggle ») ou une barre de pas
      avec « − » et « + » (« buttonprogress ») ; un appui long dit la valeur actuelle et celle par défaut.
      `MenuZone` : zone CONFIG (huitième du bas, milieu jusqu'au cinquième du bas) et balayage vers le haut depuis
@@ -297,8 +297,17 @@ Une étape à la fois. Après chaque étape : tests, vérification sur le télé
    - Pas possible dans le menu du bas : deux colonnes, défilement continu, mode de rendu, DPI, espacement des mots,
      contraste et gamma, hinting et crénage, onglet Réglages du document, marges haut et bas séparées (un seul
      réglage dans SumiFlow).
-   - Pas faits : rappel de la série en danger et export des statistiques. Ils sont dans le module `learn`, où une
-     autre session travaille encore (`PronunciationTest` rouge, pas suivi) : à faire quand elle a fini.
 
-Idées encore ouvertes : lecture à voix haute des phrases des leçons, rappel quand la série est en danger, export des
-statistiques.
+12. **Rappel de la série et export des statistiques : faits, pas commités (6 décembre 2026), vérifiés sur le téléphone.**
+   - Rappel : `core/learn/StreakReminder` (texte, ou rien quand le jour est gardé ou qu'il n'y a pas de série) et
+     `Days.nextAt` (prochaine heure pile). `learn/StreakAlarm` : alarme exacte à 20 h, replanifiée à chaque rappel,
+     au démarrage du téléphone et à chaque ouverture de l'accueil ; la notification « Série en danger » ouvre
+     Apprendre.
+   - Export : `core/learn/StatsExport` (une ligne par jour : date, cartes, minutes lues, objectif atteint, jour
+     gelé ; points-virgules) et `Days.date`. Bouton « Exporter en tableau (CSV) » en bas de Statistiques ; le fichier
+     est `Apprendre/statistiques.csv`.
+   - Réinstaller l'accueil efface le choix de l'écran d'accueil : Android redemande, choisir « Accueil » puis
+     « Toujours ».
+
+Idée encore ouverte : lecture à voix haute des phrases des leçons (une autre session a commencé :
+`PronunciationTest`, pas suivi, encore rouge).

@@ -19,6 +19,7 @@ import ch.dumbphone.core.launcher.Quotes;
 import ch.dumbphone.core.launcher.Swipe;
 import ch.dumbphone.learn.LearnActivity;
 import ch.dumbphone.learn.StatsActivity;
+import ch.dumbphone.learn.StreakAlarm;
 import ch.dumbphone.ui.Actions;
 import ch.dumbphone.ui.Font;
 import ch.dumbphone.ui.FontSpan;
@@ -56,6 +57,7 @@ public class HomeActivity extends ThemedActivity {
         daily = readQuotes();
         setContentView(buildScreen());
         bindSwipes();
+        StreakAlarm.plan(this);
     }
 
     private void bindSwipes() {
