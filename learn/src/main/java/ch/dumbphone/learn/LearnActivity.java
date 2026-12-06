@@ -9,6 +9,7 @@ import android.view.View;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import ch.dumbphone.core.launcher.Swipe;
+import ch.dumbphone.core.learn.Pronunciation;
 import ch.dumbphone.core.learn.Session;
 import ch.dumbphone.ui.Async;
 import ch.dumbphone.ui.Font;
@@ -23,7 +24,8 @@ import java.util.List;
 
 /**
  * Apprendre, left of home: the game's state (the streak and its flame, the day's goal, the level) above two tabs.
- * "Langues" holds the language courses, lesson after lesson, each with how far it is. "Cartes" holds the decks of
+ * "Langues" holds the language courses, lesson after lesson, each with how far it is, and the guide to how a
+ * course is said when it has one. "Cartes" holds the decks of
  * cards, each saying how many cards wait today; a deck is reviewed, quizzed or matched.
  */
 public class LearnActivity extends ThemedActivity {
@@ -100,6 +102,17 @@ public class LearnActivity extends ThemedActivity {
         addHintIf(home.courses.files.isEmpty(), "Copiez des cours dans le dossier Apprendre/Langues "
                 + "(une phrase par ligne : français, tabulation, traduction).");
         for (int i = 0; i < home.courses.files.size(); i++) addCourse(i);
+        addGuides();
+    }
+
+    private void addGuides() {
+        for (File course : home.courses.files) addSounds(LearnStore.name(course));
+    }
+
+    /** A course said otherwise than it is written has a guide to its sounds. */
+    private void addSounds(final String course) {
+        if (Pronunciation.of(course) == null) return;
+        add(Screen.card(this, "Prononciation", course + " : les lettres et leurs sons"), v -> SoundsActivity.open(this, course));
     }
 
     private void showDecks() {
