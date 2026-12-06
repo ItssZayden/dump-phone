@@ -59,7 +59,8 @@ public class SettingsActivity extends ThemedActivity {
         page.addView(Ui.caption(this, "Sauvegarde"));
         page.addView(Ui.gap(this, 8));
         page.addView(Ui.text(this, "Réglages, journal de lecture, cartes d'Apprendre et podcasts, dans Sauvegardes/ "
-                + "sur la carte SD. Les " + Backup.KEEP + " dernières sauvegardes restent.", 14, Font.REGULAR,
+                + "sur la carte SD. Une sauvegarde est faite chaque jour au retour sur l'accueil. Les " + Backup.KEEP
+                + " dernières sauvegardes restent.", 14, Font.REGULAR,
                 Palette.SECONDARY));
         page.addView(Ui.gap(this, 8));
         page.addView(Ui.actionButton(this, "Sauvegarder maintenant", v -> work(Backups::saveNow)), Ui.matchWidth());
@@ -78,8 +79,7 @@ public class SettingsActivity extends ThemedActivity {
     }
 
     private void listArchives(List<String> archives) {
-        String[] labels = new String[archives.size()];
-        for (int i = 0; i < labels.length; i++) labels[i] = Backup.label(archives.get(i));
+        String[] labels = Backup.labels(archives).toArray(new String[0]);
         new AlertDialog.Builder(this, Palette.dialogTheme())
                 .setTitle("Restaurer une sauvegarde")
                 .setItems(labels, (d, which) -> confirmRestore(archives.get(which), labels[which]))

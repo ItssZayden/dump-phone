@@ -87,12 +87,42 @@ public final class Backup {
         return archives.subList(Math.min(KEEP, archives.size()), archives.size());
     }
 
-    /** "6 déc. 2026 à 13:50", from an archive's name. */
-    public static String label(String archive) {
+    /** True when no archive was made on this day ("2026-12-06"): the daily backup is still to do. */
+    public static boolean isDue(List<String> archives, String date) {
+        for (String archive : archives) {
+            if (archive.startsWith("dumbphone-" + date + "-")) return false;
+        }
+        return true;
+    }
+
+    /**
+     * "6 déc. 2026 à 13:50" for each archive, from its name; "à 13:50:07" when another archive has the same minute,
+     * so that no two look alike.
+     */
+    public static List<String> labels(List<String> archives) {
+        List<String> labels = new ArrayList<>();
+        for (String archive : archives) labels.add(label(archive, sharesMinute(archive, archives)));
+        return labels;
+    }
+
+    private static boolean sharesMinute(String archive, List<String> archives) {
+        int same = 0;
+        for (String other : archives) {
+            if (minute(other).equals(minute(archive))) same++;
+        }
+        return same > 1;
+    }
+
+    /** The name without its seconds: "dumbphone-2026-12-06-1350". */
+    private static String minute(String archive) {
+        return archive.replaceFirst("\\d\\d\\.zip$", "");
+    }
+
+    private static String label(String archive, boolean seconds) {
         Matcher m = ARCHIVE.matcher(archive);
         m.matches();
         return Integer.parseInt(m.group(3)) + " " + Days.MONTHS[Integer.parseInt(m.group(2)) - 1] + " " + m.group(1)
-                + " à " + m.group(4) + ":" + m.group(5);
+                + " à " + m.group(4) + ":" + m.group(5) + (seconds ? ":" + m.group(6) : "");
     }
 
     public static String saved(int files) {

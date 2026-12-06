@@ -1,6 +1,7 @@
 package ch.dumbphone.launcher;
 
 import android.os.Environment;
+import ch.dumbphone.core.Days;
 import ch.dumbphone.core.backup.Backup;
 import ch.dumbphone.ui.PrefsCopy;
 import ch.dumbphone.ui.Streams;
@@ -15,6 +16,7 @@ import java.util.Arrays;
 import java.util.Calendar;
 import java.util.Collections;
 import java.util.List;
+import java.util.TimeZone;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 import java.util.zip.ZipOutputStream;
@@ -40,25 +42,61 @@ final class Backups {
         return Backup.archives(names == null ? Collections.<String>emptyList() : Arrays.asList(names));
     }
 
-    /** A new archive; then only the {@value Backup#KEEP} newest stay. */
-    static String saveNow() {
+    /**
+     * A new archive; then only the {@value Backup#KEEP} newest stay. Each work is synchronized: the daily backup and
+     * a tap never write at the same time.
+     */
+    static synchronized String saveNow() {
         try {
-            int files = save();
-            for (String old : Backup.extra(archives())) new File(folder(), old).delete();
-            return Backup.saved(files);
+            return Backup.saved(saveAndTrim());
         } catch (IOException e) {
-            return "Sauvegarde impossible : " + e.getMessage();
+            return cannotSave(e);
         }
     }
 
-    /** The data as it is now goes into a new archive first: a restore can be undone. */
-    static String restore(String archive) {
+    private static int saveAndTrim() throws IOException {
+        int files = save();
+        trim();
+        return files;
+    }
+
+    private static String cannotSave(IOException e) {
+        return "Sauvegarde impossible : " + e.getMessage();
+    }
+
+    /**
+     * The data as it is now goes into a new archive first: a restore can be undone. The old archives go only once
+     * the files are back, as the one put back may be the oldest.
+     */
+    static synchronized String restore(String archive) {
         try {
             save();
-            return Backup.restored(putBack(new File(folder(), archive)));
+            int files = putBack(new File(folder(), archive));
+            trim();
+            return Backup.restored(files);
         } catch (IOException e) {
             return "Restauration impossible : " + e.getMessage();
         }
+    }
+
+    /** The first backup of the day, if none was made yet. Quiet: null, unless it failed. */
+    static synchronized String saveIfDue() {
+        if (!Backup.isDue(archives(), today())) return null;
+        try {
+            saveAndTrim();
+            return null;
+        } catch (IOException e) {
+            return cannotSave(e);
+        }
+    }
+
+    private static String today() {
+        long now = System.currentTimeMillis();
+        return Days.date(Days.localDay(now / 1000, TimeZone.getDefault().getOffset(now) / 1000));
+    }
+
+    private static void trim() {
+        for (String old : Backup.extra(archives())) new File(folder(), old).delete();
     }
 
     /**

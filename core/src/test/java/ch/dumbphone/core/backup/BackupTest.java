@@ -67,9 +67,26 @@ public class BackupTest {
     }
 
     @Test public void anArchiveIsShownByItsDate() {
-        assertEquals("6 déc. 2026 à 13:50", Backup.label("dumbphone-2026-12-06-135000.zip"));
-        assertEquals("1 janv. 2027 à 09:05", Backup.label("dumbphone-2027-01-01-090500.zip"));
-        assertEquals("31 mai 2027 à 00:00", Backup.label("dumbphone-2027-05-31-000000.zip"));
+        assertEquals(Arrays.asList("6 déc. 2026 à 13:50", "1 janv. 2027 à 09:05", "31 mai 2027 à 00:00"),
+                Backup.labels(Arrays.asList("dumbphone-2026-12-06-135000.zip", "dumbphone-2027-01-01-090500.zip",
+                        "dumbphone-2027-05-31-000000.zip")));
+        assertEquals(Collections.emptyList(), Backup.labels(Collections.<String>emptyList()));
+    }
+
+    @Test public void archivesOfTheSameMinuteShowTheirSeconds() {
+        assertEquals(Arrays.asList("6 déc. 2026 à 14:11:20", "6 déc. 2026 à 14:11:05", "6 déc. 2026 à 14:10"),
+                Backup.labels(Arrays.asList("dumbphone-2026-12-06-141120.zip", "dumbphone-2026-12-06-141105.zip",
+                        "dumbphone-2026-12-06-141033.zip")));
+        assertEquals(Arrays.asList("7 déc. 2026 à 14:11", "6 déc. 2026 à 14:11"),
+                Backup.labels(Arrays.asList("dumbphone-2026-12-07-141120.zip", "dumbphone-2026-12-06-141105.zip")));
+    }
+
+    @Test public void aBackupIsDueOnceADay() {
+        assertTrue(Backup.isDue(Collections.<String>emptyList(), "2026-12-06"));
+        assertTrue(Backup.isDue(Arrays.asList("dumbphone-2026-12-05-235959.zip", "dumbphone-2026-12-07-000000.zip"),
+                "2026-12-06"));
+        assertFalse(Backup.isDue(Arrays.asList("dumbphone-2026-12-05-100000.zip", "dumbphone-2026-12-06-000001.zip"),
+                "2026-12-06"));
     }
 
     @Test public void theCountOfFilesIsSaid() {
