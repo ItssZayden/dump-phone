@@ -25,6 +25,11 @@ public final class WeekGoal {
         return (days >= goal ? "Semaine réussie : " : "Semaine : ") + days + " / " + goal + " jours";
     }
 
+    /** "Semaine 3 / 5", short enough for a chip. */
+    public static String chip(LearnProgress progress, long today, int goal) {
+        return "Semaine " + days(progress, today) + " / " + goal;
+    }
+
     /** From 0 to 1. */
     public static double share(LearnProgress progress, long today, int goal) {
         return Math.min(1.0, days(progress, today) / (double) goal);

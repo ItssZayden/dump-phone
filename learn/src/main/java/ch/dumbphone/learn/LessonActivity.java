@@ -70,7 +70,7 @@ public class LessonActivity extends ThemedActivity {
         Card phrase = lesson.fresh.get(which);
         screen("Nouvelle phrase  ·  " + (which + 1) + " / " + lesson.fresh.size(),
                 column(big(phrase.back, Palette.LABEL), said(phrase.back), big(phrase.front, Palette.SECONDARY)),
-                Ui.actionButton(this, "Suivant", v -> present(which + 1)));
+                Ui.primaryButton(this, "Suivant", v -> present(which + 1)));
     }
 
     // --- the exercises
@@ -88,7 +88,7 @@ public class LessonActivity extends ThemedActivity {
     /** The French sentence, the words picked so far, the words to pick from, and "Vérifier". */
     private void showBuild(final Exercise exercise) {
         screen(place() + exercise.kind.question, column(big(exercise.prompt, Palette.LABEL), answerLine(), choices(exercise)),
-                Ui.actionButton(this, "Vérifier", v -> check(exercise)));
+                Ui.primaryButton(this, "Vérifier", v -> check(exercise)));
     }
 
     /** The sentence (with its hole) or the word, and what to pick from: one tap answers. */
@@ -130,10 +130,9 @@ public class LessonActivity extends ThemedActivity {
     }
 
     private View chip(String word, View.OnClickListener action) {
-        TextView chip = Ui.text(this, word, 18, Font.REGULAR, Palette.LABEL);
-        int pad = Ui.dp(this, 12);
-        chip.setPadding(pad + pad / 2, pad, pad + pad / 2, pad);
-        chip.setBackground(Ui.card(this));
+        TextView chip = Ui.chip(this, word, false);
+        chip.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 16);
+        chip.setMinHeight(Ui.dp(this, 40));
         chip.setOnClickListener(action);
         return chip;
     }
@@ -165,7 +164,7 @@ public class LessonActivity extends ThemedActivity {
         at++;
         screen(word, column(big(exercise.answer(), Palette.ACCENT), said(exercise.answer()),
                 big(exercise.phrase.front, Palette.SECONDARY)),
-                Ui.actionButton(this, "Continuer", v -> ask()));
+                Ui.primaryButton(this, "Continuer", v -> ask()));
     }
 
     private void finishLesson() {

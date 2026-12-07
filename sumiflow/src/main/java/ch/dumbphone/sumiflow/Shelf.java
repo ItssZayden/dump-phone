@@ -3,6 +3,7 @@ package ch.dumbphone.sumiflow;
 import android.content.Context;
 import android.content.SharedPreferences;
 import ch.dumbphone.core.player.NaturalOrder;
+import ch.dumbphone.core.reader.ComicInfo;
 import ch.dumbphone.core.reader.KoreaderSidecar;
 import ch.dumbphone.core.reader.MangaPages;
 import ch.dumbphone.ui.Streams;
@@ -12,6 +13,8 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
 
 /** What is on the SD card: EPUB books and PDF documents under Books/ (its subfolders are collections), manga series under Manga/ (a folder, or a lone CBZ). */
 final class Shelf {
@@ -128,6 +131,28 @@ final class Shelf {
             return !book.images().isEmpty();
         } catch (IOException | RuntimeException unreadable) {
             return false;
+        }
+    }
+
+    /**
+     * The author a CBZ names in its ComicInfo.xml, kept like the books' titles; "" for none. A series in a folder
+     * takes the author of its first chapter.
+     */
+    static String mangaAuthor(Context context, File series) {
+        List<File> chapters = chapters(series);
+        File first = chapters.isEmpty() ? series : chapters.get(0);
+        SharedPreferences cache = context.getSharedPreferences("sumiflow-books", Context.MODE_PRIVATE);
+        String key = "comic|" + first.getPath() + "|" + first.lastModified();
+        if (!cache.contains(key)) cache.edit().putString(key, comicAuthor(first)).apply();
+        return cache.getString(key, "");
+    }
+
+    private static String comicAuthor(File cbz) {
+        try (ZipFile zip = new ZipFile(cbz)) {
+            ZipEntry info = zip.getEntry(ComicInfo.ENTRY);
+            return info == null ? "" : ComicInfo.writer(new String(Streams.readAll(zip.getInputStream(info)), "UTF-8"));
+        } catch (IOException | RuntimeException notAZip) {
+            return "";
         }
     }
 

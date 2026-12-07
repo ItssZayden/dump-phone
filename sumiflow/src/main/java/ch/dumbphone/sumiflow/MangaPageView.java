@@ -3,6 +3,8 @@ package ch.dumbphone.sumiflow;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.ColorMatrix;
+import android.graphics.ColorMatrixColorFilter;
 import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.view.GestureDetector;
@@ -13,12 +15,17 @@ import ch.dumbphone.core.reader.PageZoom;
 
 /**
  * One page fitted to the screen, as Google Play Books shows a manga page. A double tap zooms in where it lands, or
- * back out; two fingers pinch to zoom in or out; one finger then moves around. A new page starts unzoomed.
+ * back out; two fingers pinch to zoom in or out; one finger then moves around. A new page starts unzoomed, unless
+ * the reader asked to keep the zoom. At night the page is drawn with its colours turned around.
  */
 final class MangaPageView extends View {
     interface Listener {
         void tap(float x, float width);
     }
+
+    /** White becomes black and black white: a page read in the dark without lighting the room. */
+    static final ColorMatrixColorFilter NIGHT = new ColorMatrixColorFilter(new ColorMatrix(new float[] {
+        -1, 0, 0, 0, 255, 0, -1, 0, 0, 255, 0, 0, -1, 0, 255, 0, 0, 0, 1, 0}));
 
     private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
     private final Matrix matrix = new Matrix();
@@ -29,12 +36,14 @@ final class MangaPageView extends View {
     private float zoom = PageZoom.MIN;
     private float panX;
     private float panY;
+    /** With the zoom kept, a tap on a side turns even a zoomed page. */
+    private boolean turnsZoomed;
 
     MangaPageView(Context context, final Listener listener) {
         super(context);
         gestures = new GestureDetector(context, new GestureDetector.SimpleOnGestureListener() {
             @Override public boolean onSingleTapConfirmed(MotionEvent e) {
-                if (!isZoomed()) listener.tap(e.getX(), getWidth());
+                if (turnsZoomed || !isZoomed()) listener.tap(e.getX(), getWidth());
                 return true;
             }
 
@@ -76,12 +85,26 @@ final class MangaPageView extends View {
         invalidate();
     }
 
-    /** A new page starts unzoomed. */
-    void show(Bitmap page) {
+    /** A new page starts unzoomed, unless {@code keepZoom}: then it is seen as the last one was. */
+    void show(Bitmap page, boolean keepZoom) {
         bitmap = page;
+        if (!keepZoom) unzoom();
+        invalidate();
+    }
+
+    private void unzoom() {
         zoom = PageZoom.MIN;
         panX = 0;
         panY = 0;
+    }
+
+    void turnsZoomed(boolean on) {
+        turnsZoomed = on;
+    }
+
+    void night(boolean on) {
+        paint.setColorFilter(on ? NIGHT : null);
+        setBackgroundColor(on ? 0xff000000 : 0);
         invalidate();
     }
 

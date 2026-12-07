@@ -19,9 +19,9 @@ public class FirstRunTest {
 
     private static final AppEntry MARKOR = new AppEntry("Markor", "net.gsantner.markor", "Main");
 
-    @Test public void pinsFollowThePreferredOrderAndSkipMissingApps() {
+    @Test public void onlyOndeIsPinnedAtFirstEvenWithMarkorInstalled() {
         assertEquals(Collections.singletonList(PLAYER.key()), FirstRun.pins(INSTALLED));
-        assertEquals(Arrays.asList(PLAYER.key(), MARKOR.key()), FirstRun.pins(Arrays.asList(MARKOR, KOREADER, PLAYER)));
+        assertEquals(Collections.singletonList(PLAYER.key()), FirstRun.pins(Arrays.asList(MARKOR, KOREADER, PLAYER)));
     }
 
     @Test public void koreaderIsTheReaderOndeReplaces() {

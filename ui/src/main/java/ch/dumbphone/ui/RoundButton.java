@@ -37,18 +37,28 @@ public final class RoundButton extends View {
 
     /** The main button: a filled circle in the text colour. */
     public static RoundButton playPause(Context context, int sizeDp) {
-        RoundButton button = new RoundButton(context, sizeDp, Palette.LABEL, Palette.BACKGROUND);
+        return playPause(context, sizeDp, Palette.LABEL, Palette.BACKGROUND);
+    }
+
+    /** The main button in other colours: on a dark card, an accent circle with a white mark. */
+    public static RoundButton playPause(Context context, int sizeDp, int fill, int foreground) {
+        RoundButton button = new RoundButton(context, sizeDp, fill, foreground);
         button.mark = button::drawPlayPause;
         return button;
     }
 
+    /** A skip button in other colours; a fill of 0 draws the mark alone. */
+    public static RoundButton skip(Context context, int sizeDp, int fill, int foreground) {
+        return new RoundButton(context, sizeDp, fill, foreground);
+    }
+
     /** A skip button on a card-coloured circle; give it a label or a mark. */
     public static RoundButton skip(Context context, int sizeDp) {
-        return new RoundButton(context, sizeDp, Palette.CARD, Palette.LABEL);
+        return skip(context, sizeDp, Palette.CARD, Palette.LABEL);
     }
 
     public void showLabel(final String label) {
-        show((canvas, c) -> canvas.drawText(label, c, c - (ink.descent() + ink.ascent()) / 2, ink));
+        show((canvas, c) -> Ui.drawCentred(canvas, label, c, c, ink));
     }
 
     public void showPrevious() {

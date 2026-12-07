@@ -5,6 +5,7 @@ import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.EditText;
+import android.widget.ScrollView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -20,13 +21,14 @@ import ch.dumbphone.core.player.Position;
 import ch.dumbphone.core.podcast.Subscription;
 import ch.dumbphone.sumiflow.LibraryPage;
 import ch.dumbphone.ui.Async;
+import ch.dumbphone.ui.BottomNav;
 import ch.dumbphone.ui.Font;
 import ch.dumbphone.ui.Palette;
 import ch.dumbphone.ui.ShelfCard;
 import ch.dumbphone.ui.Slides;
-import ch.dumbphone.ui.Tabs;
 import ch.dumbphone.ui.ThemedActivity;
 import ch.dumbphone.ui.Ui;
+import ch.dumbphone.ui.WrapLayout;
 import java.io.File;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -38,12 +40,16 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Onde, right of home: "Lecture" holds SumiFlow's shelves (books, manga);
- * "Écoute" holds the audiobooks, the podcasts (which Onde follows, refreshes and downloads) and music.
+ * Onde, right of home, with a bar of five parts at the bottom: SumiFlow's shelves (books, manga), then the
+ * audiobooks, the podcasts (which Onde follows, refreshes and downloads) and music.
  */
 public class OndeActivity extends ThemedActivity {
-    private static final int READING = 0;
-    private static final int BOOKS = 0;
+    private static final String[] PARTS = {"Livres", "Manga", "Audio", "Podcasts", "Musique"};
+    private static final String[] TITLES = {"Livres", "Manga", "Livres audio", "Podcasts", "Musique"};
+    /** The first part that lists the audio files, which are read off the main thread. */
+    private static final int LISTENING = 2;
+    /** The part shown, kept while Onde lives. */
+    private static int part;
 
     /** Everything the Écoute tab lists, with the path each item opens from. */
     private static final class Shelves {
@@ -54,14 +60,11 @@ public class OndeActivity extends ThemedActivity {
         List<Track> songs = Collections.emptyList();
     }
 
-    /** What each Écoute tab shows: Livres, Podcasts, Musique. */
+    /** What each part shows. The reading journal is in the statistics, from home. */
     private final List<Runnable> sections = new ArrayList<>();
-    /** What each Lecture tab shows: Livres, Manga. The reading journal is in the statistics, from home. */
-    private final List<Runnable> readingSections = new ArrayList<>();
-    private Tabs reading;
     private Positions positions;
-    private Tabs mode;
-    private Tabs listening;
+    private BottomNav nav;
+    private TextView title;
     /** Everything under the tabs; rebuilt on every render. */
     private LinearLayout content;
     /** Null until the first load of the Écoute tab finishes. */
@@ -70,25 +73,37 @@ public class OndeActivity extends ThemedActivity {
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         positions = new Positions(this);
+        getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
         NightlyRefresh.schedule(this);
+        sections.add(() -> new LibraryPage(this, content).showBooks());
+        sections.add(() -> new LibraryPage(this, content).showManga());
         sections.add(this::showBooks);
         sections.add(this::showPodcasts);
         sections.add(this::showMusic);
-        readingSections.add(() -> new LibraryPage(this, content).showBooks());
-        readingSections.add(() -> new LibraryPage(this, content).showManga());
         exitWith(Slides.FROM_RIGHT, Slides.TO_LEFT);
-        LinearLayout page = Ui.scrollingPage(this);
-        page.addView(Ui.largeTitle(this, "Onde"));
-        mode = Tabs.of(this, this::render, "Lecture", "Écoute");
-        page.addView(mode, Ui.matchWidth());
-        page.addView(Ui.gap(this, 10));
-        reading = Tabs.of(this, this::showReading, "Livres", "Manga");
-        page.addView(reading, Ui.matchWidth());
-        listening = Tabs.of(this, this::showListening, "Livres audio", "Podcasts", "Musique");
-        page.addView(listening, Ui.matchWidth());
-        page.addView(Ui.gap(this, 18));
+        LinearLayout page = Ui.column(this);
+        int side = Ui.dp(this, 20);
+        page.setPadding(side, Ui.dp(this, 8), side, Ui.dp(this, 24));
+        title = Ui.largeTitle(this, "");
+        page.addView(title);
         content = Ui.column(this);
         page.addView(content, Ui.matchWidth());
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(page);
+        nav = BottomNav.of(this, this::changePart, PARTS);
+        nav.select(part);
+        LinearLayout root = Ui.column(this);
+        root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
+        View line = new View(this);
+        line.setBackgroundColor(Palette.TERTIARY);
+        root.addView(line, new LinearLayout.LayoutParams(-1, 1));
+        root.addView(nav, Ui.matchWidth());
+        setContentView(root);
+    }
+
+    private void changePart() {
+        part = nav.selected();
+        render();
     }
 
     @Override protected void onShow() {
@@ -100,31 +115,17 @@ public class OndeActivity extends ThemedActivity {
         return closeOn(swipe, Swipe.LEFT);
     }
 
+    /** The reading parts show at once; the listening ones once their files are read. */
     private void render() {
+        title.setText(TITLES[part]);
         content.removeAllViews();
-        if (mode.selected() == READING) renderReading(); else renderListening();
+        if (part < LISTENING) showPart(); else Async.load(() -> loadShelves(Metadata.quick(this)), this::quickLoaded);
     }
 
-    private void renderReading() {
-        listening.setVisibility(View.GONE);
-        reading.setVisibility(View.VISIBLE);
-        showReading();
-    }
-
-    private void renderListening() {
-        reading.setVisibility(View.GONE);
-        listening.setVisibility(View.VISIBLE);
-        Async.load(() -> loadShelves(Metadata.quick(this)), this::quickLoaded);
-    }
-
-    private void showReading() {
-        showSection(readingSections, reading);
-    }
-
-    /** Clears the content and shows what the selected sub-tab holds. */
-    private void showSection(List<Runnable> shown, Tabs tabs) {
+    /** Clears the content and shows what the chosen part holds. */
+    private void showPart() {
         content.removeAllViews();
-        shown.get(tabs.selected()).run();
+        sections.get(part).run();
     }
 
     /** First what the cache knows, shown at once; then the files read again, which can take a while. */
@@ -151,14 +152,10 @@ public class OndeActivity extends ThemedActivity {
         }
     }
 
-    /** Ignored when the user went back to Lecture while Écoute was loading. */
+    /** Ignored when the user went to a reading part while the files were read. */
     private void shelvesLoaded(Shelves loaded) {
         shelves = loaded;
-        if (mode.selected() != READING) showListening();
-    }
-
-    private void showListening() {
-        showSection(sections, listening);
+        if (part >= LISTENING) showPart();
     }
 
     private void showBooks() {
@@ -206,26 +203,22 @@ public class OndeActivity extends ThemedActivity {
 
     private void showPodcasts() {
         content.addView(podcastActions(), Ui.matchWidth());
-        content.addView(Ui.gap(this, 10));
-        content.addView(autoDownloadButton(), Ui.matchWidth());
-        content.addView(autoDeleteButton(), Ui.matchWidth());
-        content.addView(Ui.gap(this, 18));
+        content.addView(Ui.gap(this, 16));
         renderShelf(shelves.episodes, "Épisodes téléchargés", "Aucun épisode téléchargé pour l'instant.");
         content.addView(Ui.gap(this, 6));
         content.addView(Ui.caption(this, "Émissions"));
         content.addView(Ui.gap(this, 8));
-        for (Subscription show : shelves.shows) {
-            content.addView(showCard(show), Ui.matchWidth());
-            content.addView(Ui.gap(this, 10));
-        }
+        for (Subscription show : shelves.shows) content.addView(showCard(show), Ui.matchWidth());
     }
 
+    /** Add, refresh, and the two settings, as chips. */
     private View podcastActions() {
-        LinearLayout row = new LinearLayout(this);
-        row.addView(actionButton("+  Ajouter", v -> askFeedAddress()), new LinearLayout.LayoutParams(0, -2, 1f));
-        row.addView(Ui.gap(this, 0), new LinearLayout.LayoutParams(Ui.dp(this, 10), 1));
-        row.addView(actionButton("Actualiser", v -> refreshAll()), new LinearLayout.LayoutParams(0, -2, 1f));
-        return row;
+        WrapLayout chips = new WrapLayout(this, 8);
+        chips.addView(actionButton("+ Ajouter", v -> askFeedAddress()));
+        chips.addView(actionButton("Actualiser", v -> refreshAll()));
+        chips.addView(autoDownloadButton());
+        chips.addView(autoDeleteButton());
+        return chips;
     }
 
     private View autoDownloadButton() {
@@ -235,7 +228,7 @@ public class OndeActivity extends ThemedActivity {
 
     private void toggleAutoDownload() {
         positions.setAutoDownload(!positions.autoDownload());
-        showListening();
+        showPart();
     }
 
     private View autoDeleteButton() {
@@ -251,11 +244,13 @@ public class OndeActivity extends ThemedActivity {
 
     private void keepFor(int days) {
         positions.setKeepDays(days);
-        showListening();
+        showPart();
     }
 
     private TextView actionButton(String label, View.OnClickListener action) {
-        return Ui.actionButton(this, label, action);
+        TextView chip = Ui.chip(this, label, false);
+        chip.setOnClickListener(action);
+        return chip;
     }
 
     private void askFeedAddress() {
@@ -299,11 +294,16 @@ public class OndeActivity extends ThemedActivity {
         Toast.makeText(this, text, Toast.LENGTH_SHORT).show();
     }
 
+    /** A show as a row: the first letter of its name in a tile, then the name. */
     private View showCard(final Subscription show) {
-        TextView card = Ui.text(this, show.title, 17, Font.MEDIUM, Palette.LABEL);
-        int pad = Ui.dp(this, 18);
-        card.setPadding(pad, pad, pad, pad);
-        card.setBackground(Ui.card(this));
+        LinearLayout card = new LinearLayout(this);
+        card.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        card.setPadding(Ui.dp(this, 4), Ui.dp(this, 6), Ui.dp(this, 4), Ui.dp(this, 6));
+        card.setBackground(Ui.pressable(this));
+        card.addView(Ui.letterTile(this, show.title, false));
+        TextView name = Ui.text(this, show.title, 15, Font.MEDIUM, Palette.LABEL);
+        name.setPadding(Ui.dp(this, 14), 0, 0, 0);
+        card.addView(name);
         card.setOnClickListener(v -> startActivity(new Intent(this, ShowActivity.class)
                 .putExtra(ShowActivity.EXTRA_URL, show.url).putExtra(ShowActivity.EXTRA_TITLE, show.title)));
         return card;

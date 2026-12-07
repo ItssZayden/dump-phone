@@ -3,7 +3,6 @@ package ch.dumbphone.ui;
 import android.content.Context;
 import android.view.View;
 import android.widget.LinearLayout;
-import java.util.Locale;
 
 /** The large card of a book, a series or an episode: who made it, its title, how far it is, and two notes below. */
 public final class ShelfCard {
@@ -13,13 +12,14 @@ public final class ShelfCard {
             String footerRight, View.OnClickListener open) {
         LinearLayout card = Ui.column(context);
         card.setBackground(Ui.card(context));
-        int pad = Ui.dp(context, 18);
-        card.setPadding(pad, pad, pad, pad);
-        card.addView(Ui.text(context, caption.toUpperCase(Locale.FRENCH), 12, Font.MEDIUM, Palette.ACCENT));
-        card.addView(Ui.gap(context, 6));
-        card.addView(Ui.text(context, title, 20, Font.BOLD, Palette.LABEL));
-        card.addView(Ui.gap(context, 14));
+        int pad = Ui.dp(context, 14);
+        card.setPadding(Ui.dp(context, 16), pad, Ui.dp(context, 16), pad);
+        card.addView(Ui.text(context, caption, 12, Font.MEDIUM, Palette.SECONDARY));
+        card.addView(Ui.gap(context, 4));
+        card.addView(Ui.text(context, title, 16, Font.BOLD, Palette.LABEL));
+        card.addView(Ui.gap(context, 12));
         ProgressLine line = new ProgressLine(context);
+        line.setCut(Palette.CARD);
         line.setProgress(progress);
         card.addView(line, Ui.matchWidth());
         card.addView(Ui.gap(context, 8));
@@ -30,8 +30,8 @@ public final class ShelfCard {
 
     private static View footer(Context context, String left, String right) {
         LinearLayout footer = new LinearLayout(context);
-        footer.addView(Ui.text(context, left, 13, Font.MEDIUM, Palette.SECONDARY), new LinearLayout.LayoutParams(0, -2, 1f));
-        footer.addView(Ui.text(context, right, 13, Font.MEDIUM, Palette.SECONDARY));
+        footer.addView(Ui.text(context, left, 12, Font.REGULAR, Palette.SECONDARY), new LinearLayout.LayoutParams(0, -2, 1f));
+        footer.addView(Ui.text(context, right, 12, Font.REGULAR, Palette.SECONDARY));
         return footer;
     }
 }

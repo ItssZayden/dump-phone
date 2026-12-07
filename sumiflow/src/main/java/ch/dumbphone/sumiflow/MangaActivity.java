@@ -3,9 +3,9 @@ package ch.dumbphone.sumiflow;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
-import android.graphics.Bitmap;
 import android.os.Bundle;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.AbsListView;
@@ -14,6 +14,7 @@ import android.widget.ListView;
 import android.widget.TextView;
 import android.widget.Toast;
 import ch.dumbphone.core.launcher.Swipe;
+import ch.dumbphone.core.reader.MangaLook;
 import ch.dumbphone.core.reader.MangaMode;
 import ch.dumbphone.core.reader.MangaPosition;
 import ch.dumbphone.core.reader.PageSlider;
@@ -26,7 +27,9 @@ import ch.dumbphone.ui.Ui;
 import java.io.Closeable;
 import java.io.File;
 import java.io.IOException;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Reads a manga series, or an EPUB of scans, full screen, as Google Play Books does: page by page, from right to left
@@ -36,7 +39,19 @@ import java.util.List;
 public class MangaActivity extends ReaderActivity {
     static final String EXTRA_SERIES = "series";
 
+    /** In the vertical strip, the volume keys scroll down or up by most of a screen. */
+    private static final Map<Integer, Integer> STRIP_KEYS = new HashMap<>();
+
+    static {
+        STRIP_KEYS.put(KeyEvent.KEYCODE_VOLUME_DOWN, 1);
+        STRIP_KEYS.put(KeyEvent.KEYCODE_VOLUME_UP, -1);
+    }
+
     private List<File> chapters;
+    private MangaLook look;
+    private final PageAhead ahead = new PageAhead();
+    /** The way the reader last turned: blank pages are passed over that way, the page ahead is decoded that way. */
+    private int step = 1;
     private MangaMode mode;
     private PageSource source;
     private MangaPosition at = new MangaPosition(0, 0);
@@ -66,7 +81,10 @@ public class MangaActivity extends ReaderActivity {
         key = keyOf(series);
         chapters = Shelf.chapters(series);
         mode = store.mode(key);
+        look = store.mangaLook();
         pageView = new MangaPageView(this, (x, width) -> controls.tap(TapZone.of(x, width, rightToLeft)));
+        pageView.night(look.night);
+        pageView.turnsZoomed(look.keepZoom);
         bars = new MangaBars(this, this::finish, this::more, this::slideTo);
         holder = new FrameLayout(this);
         setContentView(holder);
@@ -130,7 +148,17 @@ public class MangaActivity extends ReaderActivity {
         indicator.setText(PageSlider.label(index, count) + chapterLabel());
         bars.at(index);
         final MangaPosition wanted = at;
-        Async.load(() -> PageDecoder.decode(source, wanted.page, 2 * screenWidth()), page -> decoded(wanted, page));
+        PagePicture ready = ahead.take(pageKey(index));
+        if (ready != null) decoded(wanted, ready); else Async.load(() -> picture(wanted.page), page -> decoded(wanted, page));
+    }
+
+    /** What tells one decoded page from another: the chapter, the page and whether its margins are cut. */
+    private String pageKey(int index) {
+        return System.identityHashCode(source) + ":" + index + ":" + look.crop;
+    }
+
+    private PagePicture picture(int index) {
+        return PagePicture.load(source, index, 2 * screenWidth(), look.crop);
     }
 
     /** A series of several chapters says which one is open; a lone CBZ or EPUB does not. */
@@ -139,8 +167,20 @@ public class MangaActivity extends ReaderActivity {
     }
 
     /** A page that arrives after the reader moved on is dropped. */
-    private void decoded(MangaPosition wanted, Bitmap page) {
-        if (wanted == at) pageView.show(page);
+    private void decoded(MangaPosition wanted, PagePicture page) {
+        if (wanted == at) shown(page);
+    }
+
+    /** A blank page is passed over the way the reader goes, when asked; the page after it is decoded ahead. */
+    private void shown(PagePicture page) {
+        if (page.skipped(look.skipBlank)) go(step > 0 ? at.next(count, chapters.size()) : at.previous());
+        else draw(page);
+    }
+
+    private void draw(PagePicture page) {
+        pageView.show(page.bitmap, look.keepZoom);
+        final int next = Math.max(0, Math.min(count - 1, at.page + step));
+        if (next != at.page) ahead.load(pageKey(next), () -> picture(next));
     }
 
     /** The page shown changes: the time on the last one is logged, the new place is saved. */
@@ -176,7 +216,8 @@ public class MangaActivity extends ReaderActivity {
         scroller = list;
         list.setDivider(null);
         list.addFooterView(stripEnd(), null, false);
-        list.setAdapter(new ScrollPages(this, strip, width, heights));
+        list.setAdapter(new ScrollPages(this, strip, width, heights, look.night));
+        list.setBackgroundColor(look.night ? 0xff000000 : 0);
         list.setSelection(at.page);
         list.setOnItemClickListener((parent, view, position, id) -> menu());
         list.setOnScrollListener(new AbsListView.OnScrollListener() {
@@ -214,11 +255,45 @@ public class MangaActivity extends ReaderActivity {
     }
 
     @Override protected void next() {
+        step = 1;
         go(at.next(count, chapters.size()));
     }
 
     @Override protected void previous() {
+        step = -1;
         go(at.previous());
+    }
+
+    @Override public boolean onKeyDown(int code, KeyEvent event) {
+        return ownKey(code) || super.onKeyDown(code, event);
+    }
+
+    /**
+     * In the strip, a volume key scrolls by most of a screen; on a zoomed page with the zoom kept, it turns the page.
+     * Otherwise it turns the page as before.
+     */
+    private boolean ownKey(int code) {
+        Integer way = STRIP_KEYS.get(code);
+        return way != null && (inStrip() ? scrolled(way) : turnedZoomed(way));
+    }
+
+    private boolean scrolled(int way) {
+        scroller.smoothScrollBy(way * holder.getHeight() * 85 / 100, 250);
+        return true;
+    }
+
+    private boolean turnedZoomed(int way) {
+        boolean turns = look.keepZoom && pageView.isZoomed();
+        if (turns) turn(way);
+        return turns;
+    }
+
+    private void turn(int way) {
+        if (way > 0) next(); else previous();
+    }
+
+    private boolean inStrip() {
+        return scroller != null && scroller.getParent() != null;
     }
 
     private void go(MangaPosition target) {
@@ -235,9 +310,29 @@ public class MangaActivity extends ReaderActivity {
     }
 
     private void more() {
-        BookDialogs.menu(this, new String[] {"Lire en : " + mode.other().label, "Chapitres", "Éclairage",
-                "Exporter en CBZ", "Fermer"}, this::switchMode, this::chooseChapter, this::chooseLight, this::exportCbz,
-                this::finish);
+        BookDialogs.menu(this, new String[] {"Lire en : " + mode.other().label, "Réglages de lecture", "Chapitres",
+                "Éclairage", "Statistiques", "Exporter en CBZ", "Fermer"}, this::switchMode, this::chooseLook,
+                this::chooseChapter, this::chooseLight, this::showStats, this::exportCbz, this::finish);
+    }
+
+    /** Each choice says whether it is on; a tap turns it the other way and shows the page again. */
+    private void chooseLook() {
+        BookDialogs.menu(this, look.labels(), () -> toggleLook(0), () -> toggleLook(1), () -> toggleLook(2),
+                () -> toggleLook(3));
+    }
+
+    private void toggleLook(int index) {
+        look = look.toggled(index);
+        store.saveMangaLook(look);
+        pageView.night(look.night);
+        pageView.turnsZoomed(look.keepZoom);
+        showMode();
+        chooseLook();
+    }
+
+    /** From SumiFlow's reading log, as for a book. */
+    private void showStats() {
+        BookDialogs.stats(this, key);
     }
 
     /** An EPUB of scans copied as a CBZ into Manga/, in the background; the EPUB stays. */
@@ -247,15 +342,7 @@ public class MangaActivity extends ReaderActivity {
             return;
         }
         toast("Export en CBZ…");
-        Async.load(() -> exported(series), this::toast);
-    }
-
-    private static String exported(File epub) {
-        try {
-            return "Exporté : Manga/" + CbzExport.export(epub).getName();
-        } catch (IOException | RuntimeException failed) {
-            return "Export impossible : " + failed.getMessage();
-        }
+        Async.load(() -> CbzExport.report(series), this::toast);
     }
 
     private void toast(String text) {

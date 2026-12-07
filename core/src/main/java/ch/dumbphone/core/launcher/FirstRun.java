@@ -13,8 +13,8 @@ public final class FirstRun {
     /** The reader SumiFlow, in Onde, replaces. */
     private static final String KOREADER = "org.koreader.launcher";
 
-    /** Pinned on the first start, in this order, when installed. */
-    static final List<String> PREFERRED = Arrays.asList(ONDE, "net.gsantner.markor");
+    /** Pinned on the first start, when installed. The phone has no notes, calls or texts app any more. */
+    static final List<String> PREFERRED = Collections.singletonList(ONDE);
 
     /** Hidden on the first start; the user can show them again. */
     static final Set<String> DISTRACTING = new HashSet<>(Arrays.asList(

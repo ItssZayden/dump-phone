@@ -1,7 +1,9 @@
 package ch.dumbphone.learn;
 
 import android.app.Activity;
+import android.text.TextUtils;
 import android.widget.LinearLayout;
+import android.widget.TextView;
 import ch.dumbphone.core.learn.Lesson;
 import ch.dumbphone.ui.Font;
 import ch.dumbphone.ui.Palette;
@@ -27,13 +29,22 @@ final class Courses {
         shares.add(Lesson.share(done, count));
     }
 
-    /** Course {@code i} as a card: its name, its next lesson and how far it is. */
-    LinearLayout card(Activity activity, int i) {
-        LinearLayout card = Screen.card(activity, LearnStore.name(files.get(i)), lessons.get(i));
-        card.addView(Ui.gap(activity, 12));
+    /** Course {@code i} as a small tile: its name, its next lesson and how far it is. */
+    LinearLayout tile(Activity activity, int i) {
+        LinearLayout tile = Ui.column(activity);
+        tile.setBackground(Ui.card(activity));
+        tile.setPadding(Ui.dp(activity, 12), Ui.dp(activity, 10), Ui.dp(activity, 12), Ui.dp(activity, 12));
+        TextView name = Ui.text(activity, LearnStore.name(files.get(i)), 15, Font.BOLD, Palette.LABEL);
+        name.setSingleLine(true);
+        name.setEllipsize(TextUtils.TruncateAt.END);
+        tile.addView(name);
+        tile.addView(Ui.gap(activity, 4));
+        tile.addView(Ui.text(activity, lessons.get(i), 11, Font.REGULAR, Palette.SECONDARY));
+        tile.addView(Ui.gap(activity, 8));
         ProgressLine line = new ProgressLine(activity);
+        line.setCut(Palette.CARD);
         line.setProgress(shares.get(i));
-        card.addView(line, Ui.matchWidth());
-        return card;
+        tile.addView(line, Ui.matchWidth());
+        return tile;
     }
 }

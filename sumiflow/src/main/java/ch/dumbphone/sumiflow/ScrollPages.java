@@ -18,6 +18,7 @@ final class ScrollPages extends BaseAdapter {
     private final PageSource source;
     private final int width;
     private final int[] heights;
+    private final boolean night;
     private final Set<Integer> loading = new HashSet<>();
     private final LruCache<Integer, Bitmap> cache = new LruCache<Integer, Bitmap>((int) (Runtime.getRuntime().maxMemory() / 6)) {
         @Override protected int sizeOf(Integer page, Bitmap bitmap) {
@@ -25,8 +26,9 @@ final class ScrollPages extends BaseAdapter {
         }
     };
 
-    ScrollPages(Context context, PageSource source, int width, int[] heights) {
+    ScrollPages(Context context, PageSource source, int width, int[] heights, boolean night) {
         this.context = context;
+        this.night = night;
         this.source = source;
         this.width = width;
         this.heights = heights;
@@ -54,6 +56,7 @@ final class ScrollPages extends BaseAdapter {
     private ImageView newView() {
         ImageView view = new ImageView(context);
         view.setScaleType(ImageView.ScaleType.FIT_XY);
+        view.setColorFilter(night ? MangaPageView.NIGHT : null);
         return view;
     }
 

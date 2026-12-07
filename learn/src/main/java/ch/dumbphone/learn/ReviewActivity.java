@@ -2,6 +2,7 @@ package ch.dumbphone.learn;
 
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
@@ -14,6 +15,7 @@ import ch.dumbphone.core.learn.Grade;
 import ch.dumbphone.core.learn.LearnProgress;
 import ch.dumbphone.core.learn.Schedule;
 import ch.dumbphone.core.learn.Session;
+import ch.dumbphone.core.theme.Tint;
 import ch.dumbphone.ui.Font;
 import ch.dumbphone.ui.Palette;
 import ch.dumbphone.ui.ThemedActivity;
@@ -28,6 +30,8 @@ import java.util.Map;
  */
 public class ReviewActivity extends ThemedActivity {
     static final String EXTRA_DECK = "deck";
+    /** Each answer's colour, from forgotten (red) to easy (green). */
+    private static final int[] HUES = {0xFFC0392B, 0xFFD4881E, 0xFF8E4BDB, 0xFF2E8B57};
 
     private File deck;
     private Map<String, CardState> states;
@@ -52,10 +56,7 @@ public class ReviewActivity extends ThemedActivity {
         queue = Session.today(LearnStore.cards(deck), states, today, LearnStore.NEW_A_DAY);
         progress = LearnStore.progress();
         pointsAtStart = progress.points;
-        page = Ui.column(this);
-        int side = Ui.dp(this, 24);
-        page.setPadding(side, Ui.dp(this, 16), side, Ui.dp(this, 20));
-        setContentView(page);
+        page = Screen.page(this);
         showQuestion();
     }
 
@@ -68,45 +69,67 @@ public class ReviewActivity extends ThemedActivity {
         return kept == null ? CardState.NEW : kept;
     }
 
-    /** The question alone, then with its answer under it. */
+    /** The question alone on a framed card, then with its answer under a short line. */
     private void showCard(boolean answered) {
         Card card = queue.get(at);
         page.removeAllViews();
-        page.addView(Ui.text(this, (at + 1) + " / " + queue.size(), 13, Font.MEDIUM, Palette.SECONDARY));
+        page.addView(Screen.progressTop(this, at, queue.size()), Ui.matchWidth());
+        page.addView(Ui.gap(this, 12));
         LinearLayout sides = Ui.column(this);
         sides.setGravity(Gravity.CENTER);
-        sides.addView(side(card.front, 28, Palette.LABEL));
-        if (answered) sides.addView(side(card.back, 22, Palette.ACCENT));
+        sides.addView(centred(LearnStore.name(deck), 12, Font.REGULAR, Palette.SECONDARY), Ui.matchWidth());
+        sides.addView(Screen.big(this, card.front, Palette.LABEL));
+        if (answered) showBack(sides, card.back);
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
+        scroll.setBackground(framed());
         scroll.addView(sides);
         page.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
-        page.addView(answered ? grades(card) : Ui.actionButton(this, "Montrer la réponse", v -> showCard(true)), Ui.matchWidth());
+        page.addView(Ui.gap(this, 12));
+        page.addView(answered ? grades(card) : Ui.primaryButton(this, "Montrer la réponse", v -> showCard(true)), Ui.matchWidth());
     }
 
-    private TextView side(String text, float size, int color) {
-        return SessionEnd.centred(this, text, size, Font.LIGHT, color);
+    private void showBack(LinearLayout sides, String back) {
+        View line = new View(this);
+        line.setBackgroundColor(Palette.TERTIARY);
+        sides.addView(line, new LinearLayout.LayoutParams(Ui.dp(this, 60), Ui.dp(this, 1)));
+        sides.addView(SessionEnd.centred(this, back, 20, Font.REGULAR, Palette.DEEP_ACCENT));
     }
 
-    /** One button per answer, each with the wait it gives the card, on two rows of two. */
+    /** A card the colour of the page, drawn by a thin border. */
+    private GradientDrawable framed() {
+        GradientDrawable frame = new GradientDrawable();
+        frame.setColor(Palette.BACKGROUND);
+        frame.setCornerRadius(Ui.dp(this, 22));
+        frame.setStroke(Ui.dp(this, 1), Palette.TERTIARY);
+        return frame;
+    }
+
+    private TextView centred(String text, float sp, Font font, int color) {
+        TextView view = Ui.text(this, text, sp, font, color);
+        view.setGravity(Gravity.CENTER);
+        return view;
+    }
+
+    /** One button per answer, in its own colour, with the wait it gives the card; four in a row. */
     private View grades(final Card card) {
-        LinearLayout rows = Ui.column(this);
-        LinearLayout[] row = {new LinearLayout(this), new LinearLayout(this)};
-        for (final Grade grade : Grade.values()) row[grade.ordinal() / 2].addView(gradeButton(card, grade), half());
-        rows.addView(row[0], Ui.matchWidth());
-        rows.addView(row[1], Ui.matchWidth());
-        return rows;
+        View[] buttons = new View[Grade.values().length];
+        for (Grade grade : Grade.values()) buttons[grade.ordinal()] = gradeButton(card, grade);
+        return Ui.row(this, buttons);
     }
 
     private View gradeButton(final Card card, final Grade grade) {
-        return Ui.actionButton(this, grade.label + "  ·  " + Schedule.wait(stateOf(card), grade), v -> answer(card, grade));
-    }
-
-    private LinearLayout.LayoutParams half() {
-        LinearLayout.LayoutParams place = new LinearLayout.LayoutParams(0, -2, 1f);
-        int gap = Ui.dp(this, 4);
-        place.setMargins(gap, gap, gap, gap);
-        return place;
+        int hue = HUES[grade.ordinal()];
+        LinearLayout button = Ui.column(this);
+        button.setGravity(Gravity.CENTER);
+        button.setMinimumHeight(Ui.dp(this, 60));
+        button.setBackground(Ui.rounded(Tint.mix(Palette.BACKGROUND, hue, 0.2), Ui.dp(this, 14)));
+        int ink = Tint.mix(hue, Palette.LABEL, 0.3);
+        button.addView(centred(grade.label, 14, Font.BOLD, ink), Ui.matchWidth());
+        button.addView(Ui.gap(this, 2));
+        button.addView(centred(Schedule.wait(stateOf(card), grade), 11, Font.REGULAR, ink), Ui.matchWidth());
+        button.setOnClickListener(v -> answer(card, grade));
+        return button;
     }
 
     /** Each answer is saved at once, so leaving in the middle loses nothing. */

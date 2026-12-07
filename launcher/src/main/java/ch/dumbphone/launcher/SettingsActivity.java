@@ -39,11 +39,8 @@ public class SettingsActivity extends ThemedActivity {
         page.addView(Ui.largeTitle(this, "Réglages"));
         page.addView(Ui.caption(this, "Thème"));
         page.addView(Ui.gap(this, 8));
-        for (Base base : Base.values()) {
-            page.addView(themeRow(base), Ui.matchWidth());
-            page.addView(Ui.gap(this, 8));
-        }
-        page.addView(Ui.gap(this, 20));
+        page.addView(themeTiles(), Ui.matchWidth());
+        page.addView(Ui.gap(this, 24));
         page.addView(Ui.caption(this, "Couleur d'accent"));
         page.addView(Ui.gap(this, 12));
         page.addView(accentRow(), Ui.matchWidth());
@@ -63,7 +60,7 @@ public class SettingsActivity extends ThemedActivity {
                 + " dernières sauvegardes restent.", 14, Font.REGULAR,
                 Palette.SECONDARY));
         page.addView(Ui.gap(this, 8));
-        page.addView(Ui.actionButton(this, "Sauvegarder maintenant", v -> work(Backups::saveNow)), Ui.matchWidth());
+        page.addView(Ui.primaryButton(this, "Sauvegarder maintenant", v -> work(Backups::saveNow)), Ui.matchWidth());
         page.addView(Ui.gap(this, 8));
         page.addView(Ui.actionButton(this, "Restaurer une sauvegarde", v -> chooseArchive()), Ui.matchWidth());
     }
@@ -116,27 +113,38 @@ public class SettingsActivity extends ThemedActivity {
         store.setQuoteSize(QuoteSize.values()[sizes.selected()]);
     }
 
-    private View themeRow(final Base base) {
-        LinearLayout row = new LinearLayout(this);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setBackground(Ui.card(this));
-        int pad = Ui.dp(this, 16);
-        row.setPadding(pad, pad, pad, pad);
-        row.addView(swatch(base.background, Palette.TERTIARY, 30));
-        TextView title = Ui.text(this, base.title, 17, Font.MEDIUM, Palette.LABEL);
-        title.setPadding(Ui.dp(this, 14), 0, 0, 0);
-        row.addView(title, new LinearLayout.LayoutParams(0, -2, 1f));
-        markIfCurrent(row, base == current.base);
-        row.setOnClickListener(new View.OnClickListener() {
+    /** One tile per theme, side by side: "Aa" in the theme's own colours over its name. */
+    private View themeTiles() {
+        View[] tiles = new View[Base.values().length];
+        for (Base base : Base.values()) tiles[base.ordinal()] = themeTile(base);
+        return Ui.row(this, tiles);
+    }
+
+    private View themeTile(final Base base) {
+        LinearLayout tile = Ui.column(this);
+        tile.setGravity(Gravity.CENTER_HORIZONTAL);
+        TextView preview = Ui.text(this, "Aa", 22, Font.BOLD, base.label);
+        preview.setGravity(Gravity.CENTER);
+        preview.setBackground(framed(base.background, base == current.base ? Palette.ACCENT : Palette.TERTIARY));
+        tile.addView(preview, new LinearLayout.LayoutParams(-1, Ui.dp(this, 64)));
+        TextView name = Ui.text(this, base.title, 12, Font.MEDIUM, Palette.LABEL);
+        name.setPadding(0, Ui.dp(this, 6), 0, 0);
+        tile.addView(name);
+        tile.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 save(new ThemeChoice(base, current.accent));
             }
         });
-        return row;
+        return tile;
     }
 
-    private void markIfCurrent(LinearLayout row, boolean selected) {
-        if (selected) row.addView(Ui.text(this, "●", 14, Font.MEDIUM, Palette.ACCENT));
+    /** A rounded square with a border: thick in the accent for the chosen theme. */
+    private GradientDrawable framed(int fill, int border) {
+        GradientDrawable frame = new GradientDrawable();
+        frame.setColor(fill);
+        frame.setCornerRadius(Ui.dp(this, 14));
+        frame.setStroke(Ui.dp(this, border == Palette.ACCENT ? 2 : 1), border);
+        return frame;
     }
 
     private View accentRow() {

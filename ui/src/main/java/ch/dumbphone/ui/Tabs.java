@@ -1,12 +1,11 @@
 package ch.dumbphone.ui;
 
 import android.content.Context;
-import android.view.Gravity;
 import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-/** iOS-style segmented control: a rounded strip with one highlighted choice. It remembers the choice. */
+/** A row of chips with one chosen: the screen's views or sorts. It remembers the choice. */
 public final class Tabs extends LinearLayout {
     private final TextView[] items;
     private final Runnable onChange;
@@ -15,9 +14,6 @@ public final class Tabs extends LinearLayout {
     private Tabs(Context context, Runnable onChange, String... labels) {
         super(context);
         this.onChange = onChange;
-        int pad = Ui.dp(context, 3);
-        setPadding(pad, pad, pad, pad);
-        setBackground(Ui.rounded(Palette.CARD, Ui.dp(context, 10)));
         items = new TextView[labels.length];
         for (int i = 0; i < labels.length; i++) addItem(context, labels[i], i);
         select(0);
@@ -29,9 +25,7 @@ public final class Tabs extends LinearLayout {
     }
 
     private void addItem(Context context, String label, final int index) {
-        TextView item = Ui.text(context, label, 14, Font.MEDIUM, Palette.SECONDARY);
-        item.setGravity(Gravity.CENTER);
-        item.setPadding(0, Ui.dp(context, 8), 0, Ui.dp(context, 8));
+        TextView item = Ui.chip(context, label, false);
         item.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 select(index);
@@ -39,7 +33,14 @@ public final class Tabs extends LinearLayout {
             }
         });
         items[index] = item;
-        addView(item, new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f));
+        LayoutParams place = new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
+        place.rightMargin = Ui.dp(context, 8);
+        addView(item, place);
+    }
+
+    /** Changes the words of a tab, e.g. to show a count. */
+    public void label(int index, String label) {
+        items[index].setText(label);
     }
 
     public int selected() {
@@ -49,16 +50,6 @@ public final class Tabs extends LinearLayout {
     /** Highlights a tab without calling back, e.g. to show a saved choice. */
     public void select(int index) {
         selected = index;
-        for (int i = 0; i < items.length; i++) highlight(items[i], i == index);
-    }
-
-    private void highlight(TextView item, boolean on) {
-        if (on) {
-            item.setTextColor(Palette.LABEL);
-            item.setBackground(Ui.rounded(Palette.CARD_PRESSED, Ui.dp(getContext(), 8)));
-        } else {
-            item.setTextColor(Palette.SECONDARY);
-            item.setBackground(null);
-        }
+        for (int i = 0; i < items.length; i++) Ui.choose(getContext(), items[i], i == index);
     }
 }

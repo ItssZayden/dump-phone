@@ -3,8 +3,6 @@ package ch.dumbphone.ui;
 import android.app.Activity;
 import android.content.SharedPreferences;
 import android.view.View;
-import android.text.Editable;
-import android.text.TextWatcher;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -24,7 +22,7 @@ import java.util.Set;
  * A shelf filed so that a book is found without showing them all: folded groups, by state, author or collection
  * (the choice is kept). A tap on a group unfolds its books, each as a card with how far it is. The group of
  * books being read starts unfolded, the last opened first. A field on top finds a book by its title or author:
- * while it holds text, the books found replace the groups.
+ * while it holds text, the books found replace the groups. A long press on a card can open a menu for the book.
  */
 public final class ShelfView {
     /** What a shelf's owner does for it. */
@@ -33,6 +31,11 @@ public final class ShelfView {
 
         /** A short note about the book, such as its length; "" for none. */
         String note(ShelfItem item);
+    }
+
+    /** What a long press on a card does, such as a menu for the book. */
+    public interface Hold {
+        void held(ShelfItem item);
     }
 
     /** The groups left unfolded, per shelf, so coming back from a book finds the list as it was. */
@@ -46,6 +49,8 @@ public final class ShelfView {
     private LinearLayout groups;
     private List<ShelfItem> items;
     private List<String> recent;
+    private String[] labels = labels();
+    private Hold hold = item -> { };
     /** What the search field holds; kept per shelf, as the unfolded groups. */
     private static final Map<String, String> QUERIES = new HashMap<>();
 
@@ -57,6 +62,17 @@ public final class ShelfView {
         this.host = host;
         this.prefs = activity.getSharedPreferences("shelves", Activity.MODE_PRIVATE);
         if (!UNFOLDED.containsKey(name)) UNFOLDED.put(name, new HashSet<>(Collections.singleton(ShelfState.READING.label)));
+    }
+
+    /** The names of the three groupings, for a shelf that calls them otherwise, as « Série » for manga. */
+    public ShelfView named(String... names) {
+        labels = names;
+        return this;
+    }
+
+    public ShelfView onHold(Hold action) {
+        hold = action;
+        return this;
     }
 
     /** {@code recentKeys}: the books opened last, the latest first. */
@@ -77,7 +93,7 @@ public final class ShelfView {
         content.addView(searchField(), Ui.matchWidth());
         content.addView(Ui.gap(activity, 10));
         final Tabs[] chooser = new Tabs[1];
-        chooser[0] = Tabs.of(activity, () -> regroup(Grouping.values()[chooser[0].selected()]), labels());
+        chooser[0] = Tabs.of(activity, () -> regroup(Grouping.values()[chooser[0].selected()]), labels);
         chooser[0].select(grouping().ordinal());
         content.addView(chooser[0], Ui.matchWidth());
         content.addView(Ui.gap(activity, 10));
@@ -96,23 +112,10 @@ public final class ShelfView {
     }
 
     private EditText searchField() {
-        EditText field = new EditText(activity);
-        field.setHint("Chercher un titre ou un auteur");
-        field.setSingleLine(true);
-        field.setTextColor(Palette.LABEL);
-        field.setHintTextColor(Palette.SECONDARY);
-        field.setText(query());
-        field.addTextChangedListener(new TextWatcher() {
-            @Override public void beforeTextChanged(CharSequence text, int start, int count, int after) {}
-
-            @Override public void onTextChanged(CharSequence text, int start, int before, int count) {}
-
-            @Override public void afterTextChanged(Editable typed) {
-                QUERIES.put(name, typed.toString());
-                renderGroups();
-            }
+        return Ui.searchField(activity, "Chercher un titre ou un auteur", query(), typed -> {
+            QUERIES.put(name, typed);
+            renderGroups();
         });
-        return field;
     }
 
     private String query() {
@@ -164,7 +167,12 @@ public final class ShelfView {
 
     /** A book as a card: its author, its title, how far it is, the owner's note and the percent read. */
     private View card(final ShelfItem item) {
-        return ShelfCard.make(activity, item.author, item.title, item.progress, host.note(item),
+        View card = ShelfCard.make(activity, item.author, item.title, item.progress, host.note(item),
                 Shelving.percent(item), v -> host.open(item));
+        card.setOnLongClickListener(v -> {
+            hold.held(item);
+            return true;
+        });
+        return card;
     }
 }

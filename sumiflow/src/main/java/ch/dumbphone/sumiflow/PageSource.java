@@ -31,6 +31,11 @@ abstract class PageSource implements Closeable {
 
     abstract InputStream open(int index) throws IOException;
 
+    /** Who made it, when the file says so; "". */
+    String author() {
+        return "";
+    }
+
     static PageSource of(File chapter) throws IOException {
         return Shelf.isEpub(chapter) ? new Scans(EpubBook.open(chapter), chapter) : images(chapter);
     }
@@ -54,6 +59,10 @@ abstract class PageSource implements Closeable {
 
         @Override InputStream open(int index) throws IOException {
             return book.open(pages.get(index));
+        }
+
+        @Override String author() {
+            return book.pack.author;
         }
 
         @Override public void close() throws IOException {

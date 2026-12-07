@@ -17,44 +17,57 @@ import ch.dumbphone.ui.ProgressLine;
 import ch.dumbphone.ui.Ui;
 
 /**
- * The home screen's line about the game: the streak with its flame, today's reading and cards against their daily
- * goals, the week against its goal and the cards to review, and a thin bar that fills with the nearest goal. A tap opens the statistics.
+ * The home screen's card about the game: the streak with its flame, the week against its goal and the cards to
+ * review, then today's reading and cards, each with its own bar. A tap opens the statistics.
  */
 final class StreakLine extends LinearLayout {
     private final Activity activity;
     private final FlameView flame;
     private final TextView streak;
-    private final TextView today;
     private final TextView more;
-    private final ProgressLine goal;
+    private final TextView reading;
+    private final TextView cards;
+    private final ProgressLine readBar;
+    private final ProgressLine cardBar;
 
     StreakLine(Activity activity, final Runnable open) {
         super(activity);
         this.activity = activity;
-        setOrientation(VERTICAL);
-        setBackground(Ui.pressable(activity));
-        setPadding(0, Ui.dp(activity, 8), 0, Ui.dp(activity, 10));
+        setGravity(Gravity.CENTER_VERTICAL);
+        setBackground(Ui.card(activity));
+        setPadding(Ui.dp(activity, 16), Ui.dp(activity, 14), Ui.dp(activity, 16), Ui.dp(activity, 14));
         flame = new FlameView(activity);
-        streak = Ui.text(activity, "", 17, Font.MEDIUM, Palette.LABEL);
-        today = Ui.text(activity, "", 13, Font.MEDIUM, Palette.SECONDARY);
-        more = Ui.text(activity, "", 13, Font.MEDIUM, Palette.SECONDARY);
-        more.setPadding(Ui.dp(activity, 30), Ui.dp(activity, 4), 0, 0);
-        goal = new ProgressLine(activity);
-        addView(row(), Ui.matchWidth());
-        addView(more, Ui.matchWidth());
-        addView(Ui.gap(activity, 10));
-        addView(goal, Ui.matchWidth());
+        addView(flame, new LayoutParams(Ui.dp(activity, 26), Ui.dp(activity, 30)));
+        streak = Ui.text(activity, "", 16, Font.BOLD, Palette.LABEL);
+        more = Ui.text(activity, "", 12, Font.REGULAR, Palette.SECONDARY);
+        reading = Ui.text(activity, "", 12, Font.REGULAR, Palette.SECONDARY);
+        cards = Ui.text(activity, "", 12, Font.REGULAR, Palette.SECONDARY);
+        readBar = bar();
+        cardBar = bar();
+        LinearLayout body = Ui.column(activity);
+        body.setPadding(Ui.dp(activity, 14), 0, 0, 0);
+        body.addView(streak);
+        body.addView(Ui.gap(activity, 3));
+        body.addView(more);
+        body.addView(Ui.gap(activity, 8));
+        body.addView(Ui.row(activity, goal(reading, readBar), goal(cards, cardBar)), Ui.matchWidth());
+        addView(body, new LayoutParams(0, -2, 1f));
         setOnClickListener(v -> open.run());
     }
 
-    private View row() {
-        LinearLayout row = new LinearLayout(activity);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.addView(flame, new LayoutParams(Ui.dp(activity, 20), Ui.dp(activity, 24)));
-        streak.setPadding(Ui.dp(activity, 10), 0, 0, 0);
-        row.addView(streak, new LayoutParams(0, -2, 1f));
-        row.addView(today);
-        return row;
+    private ProgressLine bar() {
+        ProgressLine bar = new ProgressLine(activity);
+        bar.setCut(Palette.CARD);
+        return bar;
+    }
+
+    /** One goal: its line over its bar. */
+    private View goal(TextView line, ProgressLine bar) {
+        LinearLayout goal = Ui.column(activity);
+        goal.addView(line);
+        goal.addView(Ui.gap(activity, 4));
+        goal.addView(bar, Ui.matchWidth());
+        return goal;
     }
 
     /** Brings the game up to date off the main thread; the line keeps what it showed until the answer comes. */
@@ -79,7 +92,9 @@ final class StreakLine extends LinearLayout {
         flame.setLit(stats.lit);
         streak.setText(stats.streak);
         streak.setTextColor(stats.lit ? Palette.LABEL : Palette.SECONDARY);
-        today.setText(stats.today);
-        goal.setProgress(stats.goal);
+        reading.setText(stats.reading);
+        readBar.setProgress(stats.readShare);
+        cards.setText(stats.cards);
+        cardBar.setProgress(stats.cardShare);
     }
 }

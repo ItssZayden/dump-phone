@@ -1123,7 +1123,6 @@ public class BookActivity extends ReaderActivity implements ReaderMenu.Listener,
 
     /** From SumiFlow's reading log only: KOReader's time is not in it. */
     @Override public void bookStats() {
-        BookStats stats = BookStats.of(Streams.text(SumiFiles.log()), key, TimeZone.getDefault());
-        BookDialogs.text(this, "Statistiques de lecture", TextUtils.join("\n", stats.lines(System.currentTimeMillis())));
+        BookDialogs.stats(this, key);
     }
 }
