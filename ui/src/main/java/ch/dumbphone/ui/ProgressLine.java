@@ -27,6 +27,13 @@ public final class ProgressLine extends ProgressView {
         invalidate();
     }
 
+    /** Other colours, e.g. on a dark card. */
+    public void setColors(int trackColor, int fillColor) {
+        track.setColor(trackColor);
+        fill.setColor(fillColor);
+        invalidate();
+    }
+
     /** The colour of the cuts: the colour behind the line. */
     public void setCut(int color) {
         cut.setColor(color);

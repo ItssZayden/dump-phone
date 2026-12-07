@@ -4,9 +4,11 @@ import android.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
+import android.view.Gravity;
 import android.view.View;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.TextView;
 import android.widget.Toast;
 import ch.dumbphone.core.Lists;
 import ch.dumbphone.core.launcher.Swipe;
@@ -53,22 +55,55 @@ public class DeckActivity extends ThemedActivity {
 
     @Override protected void onShow() {
         cards = LearnStore.cards(deck);
+        Map<String, CardState> states = LearnStore.states(deck);
+        long today = LearnStore.today();
         content.removeAllViews();
-        String waiting = Session.waiting(cards, LearnStore.states(deck), LearnStore.today());
-        content.addView(Ui.actionButton(this, "Réviser  ·  " + waiting, v -> review()), Ui.matchWidth());
+        content.addView(Ui.row(this, Ui.tile(this, String.valueOf(cards.size()), "cartes"),
+                Ui.tile(this, String.valueOf(Session.today(cards, states, today, 0).size()), "à revoir"),
+                Ui.tile(this, String.valueOf(unseen(states)), "nouvelles")), Ui.matchWidth());
+        content.addView(Ui.gap(this, 12));
+        String waiting = Session.waiting(cards, states, today);
+        content.addView(Ui.primaryButton(this, "Réviser  ·  " + waiting, v -> review()), Ui.matchWidth());
         content.addView(Ui.gap(this, 10));
-        content.addView(Ui.actionButton(this, "Choix multiple", v -> play(Choice.quiz(cards, new Random()).isEmpty(),
-                () -> QuizActivity.open(this, deck))), Ui.matchWidth());
-        content.addView(Ui.gap(this, 10));
-        content.addView(Ui.actionButton(this, "Associer", v -> play(Match.of(cards, new Random()).fronts.isEmpty(),
-                () -> MatchActivity.open(this, deck))), Ui.matchWidth());
-        content.addView(Ui.gap(this, 10));
-        content.addView(Ui.actionButton(this, "+  Ajouter une carte", v -> addCard()), Ui.matchWidth());
-        content.addView(Ui.gap(this, 24));
-        content.addView(Ui.caption(this, Session.count(cards.size())));
+        content.addView(modes(), Ui.matchWidth());
+        content.addView(Ui.gap(this, 20));
+        content.addView(listTitle(), Ui.matchWidth());
         for (int i = 0; i < cards.size(); i++) content.addView(row(i), Ui.matchWidth());
         content.addView(Ui.gap(this, 24));
         content.addView(Ui.actionButton(this, "Supprimer le paquet", v -> confirmDelete()), Ui.matchWidth());
+    }
+
+    /** Cards never reviewed yet. */
+    private int unseen(Map<String, CardState> states) {
+        int count = 0;
+        for (Card card : cards) count += states.containsKey(card.front) ? 0 : 1;
+        return count;
+    }
+
+    /** The games, as chips. */
+    private View modes() {
+        TextView quiz = Ui.chip(this, "Choix multiple", false);
+        quiz.setOnClickListener(v -> play(Choice.quiz(cards, new Random()).isEmpty(), () -> QuizActivity.open(this, deck)));
+        TextView match = Ui.chip(this, "Associer", false);
+        match.setOnClickListener(v -> play(Match.of(cards, new Random()).fronts.isEmpty(), () -> MatchActivity.open(this, deck)));
+        LinearLayout row = new LinearLayout(this);
+        row.addView(quiz);
+        LinearLayout.LayoutParams gap = new LinearLayout.LayoutParams(-2, -2);
+        gap.leftMargin = Ui.dp(this, 8);
+        row.addView(match, gap);
+        return row;
+    }
+
+    /** "12 cartes" on the left, "+ Nouvelle carte" on the right. */
+    private View listTitle() {
+        LinearLayout title = new LinearLayout(this);
+        title.setGravity(Gravity.CENTER_VERTICAL);
+        title.addView(Ui.caption(this, Session.count(cards.size())), new LinearLayout.LayoutParams(0, -2, 1f));
+        TextView add = Ui.text(this, "+ Nouvelle carte", 13, Font.MEDIUM, Palette.ACCENT);
+        add.setPadding(Ui.dp(this, 8), Ui.dp(this, 10), 0, Ui.dp(this, 10));
+        add.setOnClickListener(v -> addCard());
+        title.addView(add);
+        return title;
     }
 
     @Override protected boolean onSwipe(Swipe swipe) {
@@ -91,9 +126,9 @@ public class DeckActivity extends ThemedActivity {
         LinearLayout row = Ui.column(this);
         row.setPadding(0, Ui.dp(this, 12), 0, Ui.dp(this, 12));
         row.setBackground(Ui.pressable(this));
-        row.addView(Ui.text(this, cards.get(index).front, 17, Font.REGULAR, Palette.LABEL));
-        row.addView(Ui.gap(this, 4));
-        row.addView(Ui.text(this, cards.get(index).back, 13, Font.REGULAR, Palette.SECONDARY));
+        row.addView(Ui.text(this, cards.get(index).front, 15, Font.MEDIUM, Palette.LABEL));
+        row.addView(Ui.gap(this, 3));
+        row.addView(Ui.text(this, cards.get(index).back, 12, Font.REGULAR, Palette.SECONDARY));
         row.setOnClickListener(v -> editCard(index));
         return row;
     }

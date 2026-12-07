@@ -24,5 +24,6 @@
         </activity>
         <activity android:name=".DrawerActivity" android:screenOrientation="portrait" />
         <activity android:name=".SettingsActivity" android:screenOrientation="portrait" />
+        <activity android:name=".PauseActivity" android:screenOrientation="portrait" android:excludeFromRecents="true" />
     </application>
 </manifest>

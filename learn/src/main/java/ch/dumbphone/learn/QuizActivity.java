@@ -73,6 +73,6 @@ public class QuizActivity extends ThemedActivity {
     private void verdict(String word, Choice choice) {
         at++;
         Screen.fill(this, page, word, Screen.column(this, Screen.big(this, choice.card.front, Palette.SECONDARY),
-                Screen.big(this, choice.card.back, Palette.ACCENT)), Ui.actionButton(this, "Continuer", v -> ask()));
+                Screen.big(this, choice.card.back, Palette.ACCENT)), Ui.primaryButton(this, "Continuer", v -> ask()));
     }
 }

@@ -66,8 +66,8 @@ public class StatsActivity extends ThemedActivity {
         content.addView(Ui.caption(this, "Langues"));
         content.addView(Ui.gap(this, 8));
         for (int i = 0; i < stats.courses.files.size(); i++) {
-            content.addView(stats.courses.card(this, i), Ui.matchWidth());
-            content.addView(Ui.gap(this, 10));
+            content.addView(stats.courses.tile(this, i), Ui.matchWidth());
+            content.addView(Ui.gap(this, 8));
         }
         content.addView(Ui.gap(this, 8));
         content.addView(Ui.actionButton(this, "Exporter en tableau (CSV)", v -> export(stats)), Ui.matchWidth());

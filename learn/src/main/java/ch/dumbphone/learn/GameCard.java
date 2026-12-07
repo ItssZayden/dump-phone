@@ -5,11 +5,13 @@ import android.view.Gravity;
 import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import ch.dumbphone.core.journal.HomeStats;
 import ch.dumbphone.core.journal.ReadingGoal;
 import ch.dumbphone.core.journal.WeekBars;
 import ch.dumbphone.core.learn.LearnProgress;
 import ch.dumbphone.core.learn.Levels;
 import ch.dumbphone.core.learn.WeekGoal;
+import ch.dumbphone.core.theme.Tint;
 import ch.dumbphone.journal.JournalData;
 import ch.dumbphone.ui.FlameView;
 import ch.dumbphone.ui.Font;
@@ -19,9 +21,9 @@ import ch.dumbphone.ui.ProgressLine;
 import ch.dumbphone.ui.Ui;
 
 /**
- * The game's card, in Apprendre and in the statistics: the streak with its flame and the freezes in reserve; the
- * day's two goals, reading or cards, either of which keeps the streak; the days of the week reached against their
- * goal (a tap on a goal changes it); the level.
+ * The game's card, in Apprendre and in the statistics: the streak with its flame, the level and the freezes in
+ * reserve, the bar to the next level; then the day's two goals, cards or reading, either of which keeps the streak,
+ * and the days of the week reached against their goal. A tap on a goal changes it.
  */
 final class GameCard {
     /** What the card shows, read off the main thread. */
@@ -51,33 +53,28 @@ final class GameCard {
         return new GameCard(activity, changed).card(state);
     }
 
+    /** A dark card: the streak and the level, the bar to the next level, then one chip per goal. */
     private View card(State state) {
         LinearLayout card = Ui.column(activity);
-        card.setBackground(Ui.card(activity));
-        int pad = Ui.dp(activity, 18);
-        card.setPadding(pad, pad, pad, pad);
+        card.setBackground(Ui.inverseCard(activity));
+        card.setPadding(Ui.dp(activity, 16), Ui.dp(activity, 14), Ui.dp(activity, 16), Ui.dp(activity, 14));
         card.addView(streakRow(state), Ui.matchWidth());
-        card.addView(Ui.gap(activity, 18));
-        long seconds = state.progress.minutes(state.today) * 60L;
-        View reading = measure(ReadingGoal.label(seconds, state.readGoal), "Lecture : " + state.readGoal + " min par jour",
-                ReadingGoal.fraction(seconds, state.readGoal));
-        reading.setOnClickListener(v -> chooseReadingGoal());
-        card.addView(reading, Ui.matchWidth());
-        card.addView(Ui.gap(activity, 16));
-        View cards = measure(state.progress.goalLabel(state.today, state.cardGoal), "ou cartes : " + state.cardGoal
-                + " par jour", state.progress.goalShare(state.today, state.cardGoal));
-        cards.setOnClickListener(v -> chooseCardGoal());
-        card.addView(cards, Ui.matchWidth());
-        card.addView(Ui.gap(activity, 16));
-        View week = measure(WeekGoal.label(state.progress, state.today, state.weekGoal), state.weekGoal + " jours sur 7",
-                WeekGoal.share(state.progress, state.today, state.weekGoal));
-        week.setOnClickListener(v -> GoalDialog.show(activity, "Objectif de la semaine", WeekGoal.GOALS, " jours sur 7",
-                this::saveWeekGoal));
-        card.addView(week, Ui.matchWidth());
-        card.addView(Ui.gap(activity, 16));
-        int points = state.progress.points;
-        card.addView(measure("Niveau " + Levels.level(points), Levels.toNext(points), Levels.share(points)), Ui.matchWidth());
+        card.addView(Ui.gap(activity, 10));
+        ProgressLine level = new ProgressLine(activity);
+        level.setColors(Tint.mix(Palette.LABEL, Palette.BACKGROUND, 0.2), light());
+        level.setCut(Palette.LABEL);
+        level.setProgress(Levels.share(state.progress.points));
+        card.addView(level, Ui.matchWidth());
+        card.addView(Ui.gap(activity, 10));
+        HomeStats today = HomeStats.of(state.progress, state.today, state.cardGoal, state.readGoal);
+        card.addView(Ui.row(activity, goal(today.cards, this::chooseCardGoal), goal(today.reading, this::chooseReadingGoal),
+                goal(WeekGoal.chip(state.progress, state.today, state.weekGoal), this::chooseWeekGoal)), Ui.matchWidth());
         return card;
+    }
+
+    /** The accent made lighter, to read on the dark card. */
+    private static int light() {
+        return Tint.mix(Palette.ACCENT, Palette.BACKGROUND, 0.45);
     }
 
     private View streakRow(State state) {
@@ -85,28 +82,32 @@ final class GameCard {
         row.setGravity(Gravity.CENTER_VERTICAL);
         FlameView flame = new FlameView(activity);
         flame.setLit(state.progress.lit(state.today));
-        row.addView(flame, new LinearLayout.LayoutParams(Ui.dp(activity, 30), Ui.dp(activity, 36)));
-        TextView days = Ui.text(activity, WeekBars.counted(state.progress.streak(state.today), "Pas de série", "1 jour",
-                " jours"), 26, Font.LIGHT, Palette.LABEL);
-        days.setPadding(Ui.dp(activity, 12), 0, 0, 0);
-        row.addView(days, new LinearLayout.LayoutParams(0, -2, 1f));
-        row.addView(Ui.text(activity, "Gels : " + state.progress.freezes, 13, Font.MEDIUM, Palette.SECONDARY));
+        row.addView(flame, new LinearLayout.LayoutParams(Ui.dp(activity, 26), Ui.dp(activity, 30)));
+        LinearLayout words = Ui.column(activity);
+        words.setPadding(Ui.dp(activity, 12), 0, Ui.dp(activity, 8), 0);
+        words.addView(Ui.text(activity, WeekBars.counted(state.progress.streak(state.today), "Pas de série", "1 jour de suite",
+                " jours de suite"), 18, Font.BOLD, Palette.BACKGROUND));
+        words.addView(Ui.gap(activity, 3));
+        words.addView(Ui.text(activity, Levels.title(state.progress.points, state.progress.freezes), 12, Font.REGULAR,
+                Palette.INVERSE_SECONDARY));
+        row.addView(words, new LinearLayout.LayoutParams(0, -2, 1f));
+        row.addView(Ui.text(activity, Levels.points(state.progress.points), 12, Font.MEDIUM, light()));
         return row;
     }
 
-    /** Two notes over a thin bar: what is measured on the left, what is left to do on the right. */
-    private View measure(String left, String right, double share) {
-        LinearLayout block = Ui.column(activity);
-        block.setBackground(Ui.pressable(activity));
-        LinearLayout notes = new LinearLayout(activity);
-        notes.addView(Ui.text(activity, left, 15, Font.MEDIUM, Palette.LABEL), new LinearLayout.LayoutParams(0, -2, 1f));
-        notes.addView(Ui.text(activity, right, 13, Font.REGULAR, Palette.SECONDARY));
-        block.addView(notes, Ui.matchWidth());
-        block.addView(Ui.gap(activity, 8));
-        ProgressLine line = new ProgressLine(activity);
-        line.setProgress(share);
-        block.addView(line, Ui.matchWidth());
-        return block;
+    /** A goal in short, on a darker chip; a tap changes it. */
+    private View goal(String text, Runnable change) {
+        TextView chip = Ui.text(activity, text.replace(" min", ""), 11, Font.MEDIUM, Palette.BACKGROUND);
+        chip.setGravity(Gravity.CENTER);
+        chip.setSingleLine(true);
+        chip.setPadding(0, Ui.dp(activity, 7), 0, Ui.dp(activity, 7));
+        chip.setBackground(Ui.rounded(Tint.mix(Palette.LABEL, Palette.BACKGROUND, 0.1), Ui.dp(activity, 10)));
+        chip.setOnClickListener(v -> change.run());
+        return chip;
+    }
+
+    private void chooseWeekGoal() {
+        GoalDialog.show(activity, "Objectif de la semaine", WeekGoal.GOALS, " jours sur 7", this::saveWeekGoal);
     }
 
     private void chooseReadingGoal() {

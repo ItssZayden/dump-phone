@@ -3,8 +3,6 @@ package ch.dumbphone.ui;
 import android.app.Activity;
 import android.content.SharedPreferences;
 import android.view.View;
-import android.text.Editable;
-import android.text.TextWatcher;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -114,23 +112,10 @@ public final class ShelfView {
     }
 
     private EditText searchField() {
-        EditText field = new EditText(activity);
-        field.setHint("Chercher un titre ou un auteur");
-        field.setSingleLine(true);
-        field.setTextColor(Palette.LABEL);
-        field.setHintTextColor(Palette.SECONDARY);
-        field.setText(query());
-        field.addTextChangedListener(new TextWatcher() {
-            @Override public void beforeTextChanged(CharSequence text, int start, int count, int after) {}
-
-            @Override public void onTextChanged(CharSequence text, int start, int before, int count) {}
-
-            @Override public void afterTextChanged(Editable typed) {
-                QUERIES.put(name, typed.toString());
-                renderGroups();
-            }
+        return Ui.searchField(activity, "Chercher un titre ou un auteur", query(), typed -> {
+            QUERIES.put(name, typed);
+            renderGroups();
         });
-        return field;
     }
 
     private String query() {

@@ -61,5 +61,13 @@ public class HomeStatsTest {
         assertEquals("Semaine : 1 / 5 jours  ·  1 carte à revoir", HomeStats.more(friday, T, 5, 1));
         assertEquals("Semaine : 0 / 4 jours", HomeStats.more(LearnProgress.EMPTY, T, 4, 0));
     }
+
+    @Test public void eachGoalHasItsOwnLineAndBar() {
+        HomeStats home = home(cards(read(LearnProgress.EMPTY, T, 600), T, 5));
+        assertEquals("Lecture 10 / 20 min", home.reading);
+        assertEquals(0.5, home.readShare, 1e-9);
+        assertEquals("Cartes 5 / 20", home.cards);
+        assertEquals(0.25, home.cardShare, 1e-9);
+    }
 }
 

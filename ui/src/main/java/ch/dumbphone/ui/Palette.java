@@ -3,6 +3,7 @@ package ch.dumbphone.ui;
 import android.app.AlertDialog;
 import ch.dumbphone.core.theme.Base;
 import ch.dumbphone.core.theme.ThemeChoice;
+import ch.dumbphone.core.theme.Tint;
 
 /**
  * The colours of the current theme. {@link ThemedActivity} sets them once when a screen is created,
@@ -16,6 +17,14 @@ public final class Palette {
     public static int CARD;
     public static int CARD_PRESSED;
     public static int ACCENT;
+    /** A pale wash of the accent, behind a chosen chip or a badge. */
+    public static int SOFT_ACCENT;
+    /** The accent made deeper (light themes) or lighter (dark theme), for text on {@link #SOFT_ACCENT}. */
+    public static int DEEP_ACCENT;
+    /** Quiet text on an inverse card, whose background is {@link #LABEL}. */
+    public static int INVERSE_SECONDARY;
+    /** Text and marks on a filled accent button. */
+    public static final int ON_ACCENT = 0xFFFFFFFF;
     private static boolean dark;
 
     static {
@@ -33,6 +42,9 @@ public final class Palette {
         CARD = base.card;
         CARD_PRESSED = base.cardPressed;
         ACCENT = choice.accentColor();
+        SOFT_ACCENT = Tint.mix(BACKGROUND, ACCENT, 0.18);
+        DEEP_ACCENT = Tint.mix(ACCENT, LABEL, 0.35);
+        INVERSE_SECONDARY = Tint.mix(BACKGROUND, LABEL, 0.25);
         dark = base.dark;
     }
 
