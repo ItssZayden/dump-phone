@@ -9,6 +9,7 @@ import ch.dumbphone.core.reader.Comfort;
 import ch.dumbphone.core.reader.Frontlight;
 import ch.dumbphone.core.reader.Highlight;
 import ch.dumbphone.core.reader.Highlights;
+import ch.dumbphone.core.reader.MangaLook;
 import ch.dumbphone.core.reader.MangaMode;
 import ch.dumbphone.core.reader.PageCrop;
 import ch.dumbphone.core.reader.ReaderSettings;
@@ -16,6 +17,7 @@ import ch.dumbphone.core.reader.StatusBar;
 import ch.dumbphone.core.shelf.Recent;
 import ch.dumbphone.ui.PrefsCopy;
 import java.io.File;
+import java.util.ArrayList;
 import java.util.List;
 
 /** What SumiFlow remembers: layout settings, where each book or series stopped, and how far it is read. */
@@ -160,6 +162,26 @@ final class ReaderStore {
 
     void setMode(String key, MangaMode mode) {
         prefs.edit().putString("mode:" + key, mode.name()).apply();
+    }
+
+    /** How manga pages are shown, the same for every series. */
+    MangaLook mangaLook() {
+        return MangaLook.decode(prefs.getString("manga-look", null));
+    }
+
+    void saveMangaLook(MangaLook look) {
+        prefs.edit().putString("manga-look", look.encode()).apply();
+    }
+
+    /**
+     * The book or series as never opened: no place, no progress, out of the recent ones. The reading log keeps
+     * the time spent on it.
+     */
+    void forget(String key) {
+        List<String> recent = new ArrayList<>(recent());
+        recent.remove(key);
+        prefs.edit().remove("pos:" + key).remove("progress:" + key).remove("time:" + key)
+                .putString("recent", Recent.encode(recent)).putString("last", recent.isEmpty() ? "" : recent.get(0)).apply();
     }
 
     /** A PDF's crop, null until found; a changed file is looked at again. */

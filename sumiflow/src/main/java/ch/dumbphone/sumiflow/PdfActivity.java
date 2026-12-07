@@ -118,7 +118,7 @@ public class PdfActivity extends ReaderActivity {
     }
 
     private void shown(Bitmap page) {
-        pageView.show(page);
+        pageView.show(page, false);
         if (at + 1 < pages.count && drawn.get(at + 1) == null) draw(at + 1);
     }
 

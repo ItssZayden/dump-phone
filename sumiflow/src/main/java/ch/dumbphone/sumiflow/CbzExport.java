@@ -1,6 +1,8 @@
 package ch.dumbphone.sumiflow;
 
 import ch.dumbphone.core.reader.CbzNames;
+import ch.dumbphone.core.reader.ComicInfo;
+import ch.dumbphone.core.reader.MangaSeries;
 import ch.dumbphone.ui.Streams;
 import java.io.BufferedOutputStream;
 import java.io.File;
@@ -19,6 +21,15 @@ import java.util.zip.ZipOutputStream;
  */
 final class CbzExport {
     private CbzExport() {}
+
+    /** What to tell the reader once the export is over, made or failed. */
+    static String report(File epub) {
+        try {
+            return "Exporté : Manga/" + export(epub).getName();
+        } catch (IOException | RuntimeException failed) {
+            return "Export impossible : " + failed.getMessage();
+        }
+    }
 
     /** The CBZ made; reads and writes the whole book, so not on the main thread. */
     static File export(File epub) throws IOException {
@@ -49,8 +60,16 @@ final class CbzExport {
     private static void write(PageSource scans, File part) throws IOException {
         try (ZipOutputStream zip = new ZipOutputStream(new BufferedOutputStream(new FileOutputStream(part)))) {
             zip.setLevel(Deflater.NO_COMPRESSION);
+            info(scans, zip);
             for (int i = 0; i < scans.pages.size(); i++) copy(scans, i, zip);
         }
+    }
+
+    /** Title, series and author, so the manga shelf can file the CBZ as the books are. */
+    private static void info(PageSource scans, ZipOutputStream zip) throws IOException {
+        zip.putNextEntry(new ZipEntry(ComicInfo.ENTRY));
+        zip.write(ComicInfo.xml(scans.title, MangaSeries.of(scans.title), scans.author()).getBytes("UTF-8"));
+        zip.closeEntry();
     }
 
     private static void copy(PageSource scans, int index, ZipOutputStream zip) throws IOException {

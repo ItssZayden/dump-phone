@@ -4,6 +4,7 @@ import android.app.AlertDialog;
 import android.content.Context;
 import android.graphics.Typeface;
 import android.text.Html;
+import android.text.TextUtils;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
 import android.text.style.ForegroundColorSpan;
@@ -14,10 +15,13 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.SeekBar;
 import android.widget.TextView;
+import ch.dumbphone.core.reader.BookStats;
 import ch.dumbphone.ui.Font;
 import ch.dumbphone.ui.FontSpan;
 import ch.dumbphone.ui.Palette;
+import ch.dumbphone.ui.Streams;
 import ch.dumbphone.ui.Ui;
+import java.util.TimeZone;
 
 /**
  * The lists the reader's menu opens: table of contents, bookmarks, highlights and notes, search box and results;
@@ -184,6 +188,12 @@ final class BookDialogs {
     }
 
     /** Some text to read, and « Fermer ». */
+    /** From SumiFlow's reading log only: KOReader's time is not in it. */
+    static void stats(Context context, String key) {
+        BookStats stats = BookStats.of(Streams.text(SumiFiles.log()), key, TimeZone.getDefault());
+        text(context, "Statistiques de lecture", TextUtils.join("\n", stats.lines(System.currentTimeMillis())));
+    }
+
     static void text(Context context, String title, String text) {
         new AlertDialog.Builder(context, Palette.dialogTheme())
                 .setTitle(title)

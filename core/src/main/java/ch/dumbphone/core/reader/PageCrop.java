@@ -26,6 +26,20 @@ public final class PageCrop {
                 Math.min(width, across[1] + margin), Math.min(height, down[1] + margin)};
     }
 
+    /** No row nor column holds enough dark pixels to be print: a white page, maybe with a speck of dust. */
+    public static boolean blank(int[] argb, int width, int height) {
+        int[] rows = new int[height];
+        int[] columns = new int[width];
+        for (int i = 0; i < argb.length; i++) count(rows, columns, i / width, i % width, isInk(argb[i]));
+        return max(rows) < width / 200 + 1 && max(columns) < height / 200 + 1;
+    }
+
+    private static int max(int[] counts) {
+        int most = 0;
+        for (int c : counts) most = Math.max(most, c);
+        return most;
+    }
+
     private static void count(int[] rows, int[] columns, int y, int x, boolean ink) {
         if (!ink) return;
         rows[y]++;
