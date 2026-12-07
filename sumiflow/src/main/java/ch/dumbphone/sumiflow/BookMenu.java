@@ -45,6 +45,9 @@ final class BookMenu {
 
         Comfort comfortNow();
 
+        /** KOReader's « Éclairage », for SumiFlow's window only. */
+        void chooseLight();
+
         void comfort(Comfort comfort);
 
         int statusMode();
@@ -185,7 +188,7 @@ final class BookMenu {
 
     private List<MenuItem> settings() {
         return Arrays.asList(
-                MenuItem.of("Éclairage", this::chooseLight),
+                MenuItem.of("Éclairage", reader::chooseLight),
                 MenuItem.of("Mode nuit", () -> reader.comfort(reader.comfortNow().withNight(!reader.comfortNow().night)))
                         .checked(() -> reader.comfortNow().night),
                 MenuItem.of("Mode nuit automatique (21 h à 7 h)", () -> reader.comfort(reader.comfortNow()
@@ -195,11 +198,6 @@ final class BookMenu {
                 MenuItem.sub("Touchers et gestes", () -> Arrays.asList(MenuItem.sub("Activation du menu",
                         this::activation))).separator(),
                 MenuItem.sub("Barre d’état", this::statusModes));
-    }
-
-    private void chooseLight() {
-        BookDialogs.choose(context, "Éclairage", Comfort.lightLabels(), reader.comfortNow().light,
-                at -> reader.comfort(reader.comfortNow().withLight(at)));
     }
 
     private List<MenuItem> rotations() {

@@ -42,4 +42,12 @@ public class SwipeTest {
         assertEquals(Swipe.LEFT, Swipe.of(-300, 0, -Swipe.MIN_SPEED, 0));
         assertEquals(Swipe.UP, Swipe.of(0, -300, 0, -Swipe.MIN_SPEED));
     }
+
+    @Test public void aMirrorSwapsLeftAndRightOnly() {
+        assertEquals(Swipe.RIGHT, Swipe.LEFT.mirrored());
+        assertEquals(Swipe.LEFT, Swipe.RIGHT.mirrored());
+        assertEquals(Swipe.UP, Swipe.UP.mirrored());
+        assertEquals(Swipe.DOWN, Swipe.DOWN.mirrored());
+        assertEquals(Swipe.NONE, Swipe.NONE.mirrored());
+    }
 }

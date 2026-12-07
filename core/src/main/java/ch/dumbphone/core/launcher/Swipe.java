@@ -12,6 +12,12 @@ public enum Swipe {
         return along(vy, UP, DOWN);
     }
 
+    /** Left becomes right and right left: a book read from left to right turns the other way from a manga. */
+    public Swipe mirrored() {
+        if (this == LEFT) return RIGHT;
+        return this == RIGHT ? LEFT : this;
+    }
+
     /** {@code towardsMinus} for a fast negative speed, {@code towardsPlus} for a fast positive one. */
     private static Swipe along(float speed, Swipe towardsMinus, Swipe towardsPlus) {
         if (speed >= MIN_SPEED) return towardsPlus;

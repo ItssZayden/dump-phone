@@ -2,12 +2,20 @@ package ch.dumbphone.sumiflow;
 
 import android.app.AlertDialog;
 import android.content.Context;
+import android.graphics.Typeface;
 import android.text.Html;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.RelativeSizeSpan;
+import android.text.style.StyleSpan;
 import android.text.InputType;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.SeekBar;
 import android.widget.TextView;
+import ch.dumbphone.ui.Font;
+import ch.dumbphone.ui.FontSpan;
 import ch.dumbphone.ui.Palette;
 import ch.dumbphone.ui.Ui;
 
@@ -143,20 +151,36 @@ final class BookDialogs {
                 .show();
     }
 
-    /** A word's definitions; "Surligner…" keeps the word as the start of a highlight, anything else lets it go. */
+    /**
+     * A word's definitions, in SumiFlow's colours and fonts: the word in the book's serif, each dictionary's name in
+     * the accent colour. "Surligner…" keeps the word as the start of a highlight, anything else lets it go.
+     */
     static void definition(Context context, String word, String html, Runnable highlight, Runnable cancel,
                            Runnable more) {
-        new AlertDialog.Builder(context, Palette.dialogTheme())
-                .setTitle(word)
-                .setMessage(Html.fromHtml(html))
-                .setPositiveButton("Surligner…", (d, w) -> highlight.run())
-                .setNeutralButton("Plus…", (d, w) -> {
-                    cancel.run();
-                    more.run();
-                })
-                .setNegativeButton("Fermer", (d, w) -> cancel.run())
-                .setOnCancelListener(d -> cancel.run())
-                .show();
+        SumiDialog dialog = new SumiDialog(context, word.trim());
+        dialog.text(themed(context, Html.fromHtml(html)));
+        dialog.button("Plus…", () -> {
+            cancel.run();
+            more.run();
+        }).button("Fermer", cancel).button("Surligner…", highlight).onCancel(cancel).show();
+    }
+
+    /** The bold of the page, the dictionaries' names, becomes the accent colour in Inter, a little smaller. */
+    private static CharSequence themed(Context context, Spanned page) {
+        SpannableStringBuilder text = new SpannableStringBuilder(page);
+        for (StyleSpan bold : text.getSpans(0, text.length(), StyleSpan.class)) {
+            if (bold.getStyle() == Typeface.BOLD) accent(context, text, bold);
+        }
+        return text;
+    }
+
+    private static void accent(Context context, SpannableStringBuilder text, StyleSpan bold) {
+        int start = text.getSpanStart(bold), end = text.getSpanEnd(bold);
+        text.removeSpan(bold);
+        int flags = Spanned.SPAN_EXCLUSIVE_EXCLUSIVE;
+        text.setSpan(new FontSpan(Font.MEDIUM.typeface(context)), start, end, flags);
+        text.setSpan(new ForegroundColorSpan(Palette.ACCENT), start, end, flags);
+        text.setSpan(new RelativeSizeSpan(0.85f), start, end, flags);
     }
 
     /** Some text to read, and « Fermer ». */

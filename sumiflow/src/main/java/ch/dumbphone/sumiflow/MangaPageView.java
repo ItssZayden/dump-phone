@@ -7,12 +7,15 @@ import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.view.GestureDetector;
 import android.view.MotionEvent;
+import android.view.ScaleGestureDetector;
 import android.view.View;
+import ch.dumbphone.core.reader.PageZoom;
 
-/** One page fitted to the screen. A double tap zooms in where it lands; a drag then moves around. */
+/**
+ * One page fitted to the screen, as Google Play Books shows a manga page. A double tap zooms in where it lands, or
+ * back out; two fingers pinch to zoom in or out; one finger then moves around. A new page starts unzoomed.
+ */
 final class MangaPageView extends View {
-    private static final float ZOOM = 2.5f;
-
     interface Listener {
         void tap(float x, float width);
     }
@@ -20,9 +23,10 @@ final class MangaPageView extends View {
     private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
     private final Matrix matrix = new Matrix();
     private final GestureDetector gestures;
+    private final ScaleGestureDetector pinch;
     private Bitmap bitmap;
     private Runnable onZoomIn = () -> { };
-    private float zoom = 1;
+    private float zoom = PageZoom.MIN;
     private float panX;
     private float panY;
 
@@ -35,7 +39,7 @@ final class MangaPageView extends View {
             }
 
             @Override public boolean onDoubleTap(MotionEvent e) {
-                toggleZoom(e.getX(), e.getY());
+                zoomAt(isZoomed() ? PageZoom.MIN : PageZoom.DOUBLE_TAP, e.getX(), e.getY());
                 return true;
             }
 
@@ -44,10 +48,16 @@ final class MangaPageView extends View {
                 return true;
             }
         });
+        pinch = new ScaleGestureDetector(context, new ScaleGestureDetector.SimpleOnScaleGestureListener() {
+            @Override public boolean onScale(ScaleGestureDetector d) {
+                zoomAt(PageZoom.clamp(zoom * d.getScaleFactor()), d.getFocusX(), d.getFocusY());
+                return true;
+            }
+        });
     }
 
     boolean isZoomed() {
-        return zoom > 1;
+        return zoom > PageZoom.MIN;
     }
 
     /** Swipes turn the page while it is on screen, unless the reader is looking around a zoomed page. */
@@ -55,7 +65,7 @@ final class MangaPageView extends View {
         return getParent() != null && !isZoomed();
     }
 
-    /** Run each time the reader zooms in: the place to ask for a sharper picture of the page. */
+    /** Run each time the reader zooms in from the whole page: the place to ask for a sharper picture of it. */
     void setOnZoomIn(Runnable action) {
         onZoomIn = action;
     }
@@ -69,24 +79,20 @@ final class MangaPageView extends View {
     /** A new page starts unzoomed. */
     void show(Bitmap page) {
         bitmap = page;
-        zoomTo(1, 0, 0);
-    }
-
-    /** Zooms so that the point tapped stays under the finger. */
-    private void toggleZoom(float x, float y) {
-        if (isZoomed()) zoomTo(1, 0, 0); else zoomIn(x, y);
-    }
-
-    private void zoomIn(float x, float y) {
-        zoomTo(ZOOM, (getWidth() / 2f - x) * (ZOOM - 1), (getHeight() / 2f - y) * (ZOOM - 1));
-        onZoomIn.run();
-    }
-
-    private void zoomTo(float level, float x, float y) {
-        zoom = level;
-        panX = x;
-        panY = y;
+        zoom = PageZoom.MIN;
+        panX = 0;
+        panY = 0;
         invalidate();
+    }
+
+    /** Zooms so that the point under the finger stays under it. */
+    private void zoomAt(float level, float x, float y) {
+        boolean zoomingIn = !isZoomed() && level > PageZoom.MIN;
+        panX = PageZoom.pan(panX, x, getWidth() / 2f, zoom, level);
+        panY = PageZoom.pan(panY, y, getHeight() / 2f, zoom, level);
+        zoom = level;
+        invalidate();
+        if (zoomingIn) onZoomIn.run();
     }
 
     private void pan(float dx, float dy) {
@@ -96,23 +102,19 @@ final class MangaPageView extends View {
     }
 
     @Override public boolean onTouchEvent(MotionEvent event) {
-        return gestures.onTouchEvent(event) || true;
+        pinch.onTouchEvent(event);
+        if (!pinch.isInProgress()) gestures.onTouchEvent(event);
+        return true;
     }
 
     @Override protected void onDraw(Canvas canvas) {
         if (bitmap == null) return;
         float scale = Math.min(getWidth() / (float) bitmap.getWidth(), getHeight() / (float) bitmap.getHeight()) * zoom;
         float w = bitmap.getWidth() * scale, h = bitmap.getHeight() * scale;
-        panX = clampPan(panX, w, getWidth());
-        panY = clampPan(panY, h, getHeight());
+        panX = PageZoom.limit(panX, w, getWidth());
+        panY = PageZoom.limit(panY, h, getHeight());
         matrix.setScale(scale, scale);
         matrix.postTranslate((getWidth() - w) / 2 + panX, (getHeight() - h) / 2 + panY);
         canvas.drawBitmap(bitmap, matrix, paint);
-    }
-
-    /** The page never leaves an empty band on a side it could cover. */
-    private static float clampPan(float pan, float size, float view) {
-        float limit = Math.max(0, (size - view) / 2);
-        return Math.max(-limit, Math.min(limit, pan));
     }
 }

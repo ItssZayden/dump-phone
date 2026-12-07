@@ -131,8 +131,8 @@ public class PdfActivity extends ReaderActivity {
     }
 
     @Override protected void menu() {
-        BookDialogs.menu(this, new String[] {"Sommaire", "Aller à la page…", "Fermer le document"},
-                this::showContents, this::askPage, this::finish);
+        BookDialogs.menu(this, new String[] {"Sommaire", "Aller à la page…", "Éclairage", "Fermer le document"},
+                this::showContents, this::askPage, this::chooseLight, this::finish);
     }
 
     private void showContents() {

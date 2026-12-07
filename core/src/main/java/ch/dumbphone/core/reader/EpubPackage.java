@@ -15,7 +15,8 @@ import org.xml.sax.helpers.DefaultHandler;
 
 /**
  * An EPUB's package file: its title, first author and language, the chapter files in reading order,
- * and where its table of contents is (an EPUB 2 NCX file, an EPUB 3 navigation page, or both).
+ * where its table of contents is (an EPUB 2 NCX file, an EPUB 3 navigation page, or both), and which way its
+ * pages turn.
  */
 public final class EpubPackage {
     private static final String NCX_TYPE = "application/x-dtbncx+xml";
@@ -30,6 +31,8 @@ public final class EpubPackage {
     public final String ncx;
     /** Archive path of the navigation page, or null. */
     public final String nav;
+    /** The spine's {@code page-progression-direction} is "rtl", as in manga. */
+    public final boolean rightToLeft;
 
     private EpubPackage(Reader r, List<String> spine, String ncx, String nav) {
         this.title = r.title.trim();
@@ -38,6 +41,7 @@ public final class EpubPackage {
         this.spine = Collections.unmodifiableList(spine);
         this.ncx = ncx;
         this.nav = nav;
+        this.rightToLeft = "rtl".equals(r.direction);
     }
 
     /** The package file's path, from META-INF/container.xml. */
@@ -90,12 +94,18 @@ public final class EpubPackage {
         String tocId;
         String ncxByType;
         String navHref;
+        String direction;
 
         @Override public void startElement(String uri, String local, String qName, Attributes attrs) {
             text.setLength(0);
             if ("item".equals(local)) item(attrs);
             if ("itemref".equals(local)) order.add(attrs.getValue("idref"));
-            if ("spine".equals(local)) tocId = attrs.getValue("toc");
+            if ("spine".equals(local)) spine(attrs);
+        }
+
+        private void spine(Attributes attrs) {
+            tocId = attrs.getValue("toc");
+            direction = attrs.getValue("page-progression-direction");
         }
 
         private void item(Attributes attrs) {
