@@ -2,6 +2,7 @@ package ch.dumbphone.sumiflow;
 
 import ch.dumbphone.core.reader.EpubPackage;
 import ch.dumbphone.core.reader.HtmlText;
+import ch.dumbphone.core.reader.ImagePages;
 import ch.dumbphone.core.reader.TableOfContents;
 import ch.dumbphone.core.reader.TocEntry;
 import ch.dumbphone.ui.Streams;
@@ -10,6 +11,7 @@ import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.zip.ZipEntry;
@@ -102,13 +104,24 @@ final class EpubBook implements Closeable {
         return letters;
     }
 
-    /** A chapter that cannot be read has no text; nor has any, once the book is closed. */
     private long lettersOf(String path) {
+        return HtmlText.letters(textOrEmpty(path));
+    }
+
+    /** A chapter that cannot be read has no text; nor has any, once the book is closed. */
+    private String textOrEmpty(String path) {
         try {
-            return HtmlText.letters(text(path));
+            return text(path);
         } catch (IOException | RuntimeException unreadable) {
-            return 0;
+            return "";
         }
+    }
+
+    /** A manga of scans: the image of each page, in reading order; empty for a book of text. Reads every page. */
+    List<String> images() {
+        List<String> texts = new ArrayList<>();
+        for (String path : pack.spine) texts.add(textOrEmpty(path));
+        return ImagePages.of(pack.spine, texts);
     }
 
     @Override public void close() throws IOException {

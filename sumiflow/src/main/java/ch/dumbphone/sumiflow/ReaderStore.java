@@ -6,6 +6,7 @@ import ch.dumbphone.core.menu.MenuActivation;
 import ch.dumbphone.core.reader.Bookmark;
 import ch.dumbphone.core.reader.Bookmarks;
 import ch.dumbphone.core.reader.Comfort;
+import ch.dumbphone.core.reader.Frontlight;
 import ch.dumbphone.core.reader.Highlight;
 import ch.dumbphone.core.reader.Highlights;
 import ch.dumbphone.core.reader.MangaMode;
@@ -42,6 +43,15 @@ final class ReaderStore {
 
     void saveComfort(Comfort comfort) {
         prefs.edit().putString("comfort", comfort.encode()).apply();
+    }
+
+    /** SumiFlow's own light, for every reader; at first, the light the book settings had. */
+    Frontlight frontlight() {
+        return Frontlight.decode(prefs.getString("frontlight", Frontlight.fromComfort(prefs.getString("comfort", null)).encode()));
+    }
+
+    void saveFrontlight(Frontlight light) {
+        prefs.edit().putString("frontlight", light.encode()).apply();
     }
 
     /** What the bar under the page shows: see {@link StatusBar}. */

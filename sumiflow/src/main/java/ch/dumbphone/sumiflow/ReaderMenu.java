@@ -42,6 +42,9 @@ final class ReaderMenu extends ScrollView {
 
         /** Back to the page a jump left. */
         void back();
+
+        /** KOReader's « Éclairage ». */
+        void chooseLight();
     }
 
     private final Listener listener;
@@ -90,7 +93,7 @@ final class ReaderMenu extends ScrollView {
         font = button("", v -> apply(settings.withFont(settings.font.next())));
         alignment = button("", v -> apply(settings.nextAlignment()));
         row(font, alignment);
-        light = button("", v -> comfort(this.comfort.nextLight()));
+        light = button("Éclairage…", v -> listener.chooseLight());
         turn = button("", v -> comfort(this.comfort.nextTurn()));
         row(light, turn);
         landscape = button("", v -> comfort(this.comfort.nextLandscape()));
@@ -173,7 +176,6 @@ final class ReaderMenu extends ScrollView {
         font.setText(settings.font.label);
         alignment.setText(settings.alignmentLabel());
         night.setText(comfort.nightLabel());
-        light.setText(comfort.lightLabel());
         turn.setText(comfort.turnLabel());
         landscape.setText(comfort.landscapeLabel());
         timer.setText(Comfort.timerLabel(minutes));

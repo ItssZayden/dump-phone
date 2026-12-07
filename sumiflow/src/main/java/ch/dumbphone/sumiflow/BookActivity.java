@@ -657,9 +657,6 @@ public class BookActivity extends ReaderActivity implements ReaderMenu.Listener,
     private void useWindow() {
         setRequestedOrientation(comfort.landscape ? ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
                 : ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
-        WindowManager.LayoutParams window = getWindow().getAttributes();
-        window.screenBrightness = comfort.brightness();
-        getWindow().setAttributes(window);
     }
 
     private void paint() {

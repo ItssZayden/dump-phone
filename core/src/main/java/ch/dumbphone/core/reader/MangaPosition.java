@@ -45,6 +45,15 @@ public final class MangaPosition {
         return new MangaPosition(read.chapter, (int) read.fraction);
     }
 
+    /**
+     * Where to start again. An EPUB of scans read before as a book kept "chapter:fraction": each of its chapters
+     * holds one page, so the chapter is the page.
+     */
+    public static MangaPosition resume(String stored) {
+        MangaPosition read = decode(stored);
+        return String.valueOf(stored).contains(".") ? new MangaPosition(0, read.chapter) : read;
+    }
+
     /** The line under a series on the shelf. */
     public static String status(String stored, int chapters) {
         if (chapters == 0) return "Vide";

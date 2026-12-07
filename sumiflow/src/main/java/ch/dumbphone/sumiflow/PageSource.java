@@ -12,25 +12,60 @@ import java.util.List;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
-/** The pages of one manga chapter: images in a CBZ archive or in a folder, in natural order. */
+/**
+ * The pages of one manga chapter: images in a CBZ archive or in a folder, in natural order; or the scans of an EPUB,
+ * in the book's order.
+ */
 abstract class PageSource implements Closeable {
     final List<String> pages;
+    /** As manga are read, unless an EPUB says its pages turn from left to right. */
+    final boolean rightToLeft;
+    /** The book's title, or the chapter's name. */
+    final String title;
 
-    private PageSource(List<String> names) {
-        this.pages = MangaPages.images(names);
+    private PageSource(List<String> pages, boolean rightToLeft, String title) {
+        this.pages = pages;
+        this.rightToLeft = rightToLeft;
+        this.title = title;
     }
 
     abstract InputStream open(int index) throws IOException;
 
     static PageSource of(File chapter) throws IOException {
-        return chapter.isDirectory() ? new Folder(chapter) : new Archive(new ZipFile(chapter));
+        return Shelf.isEpub(chapter) ? new Scans(EpubBook.open(chapter), chapter) : images(chapter);
+    }
+
+    private static PageSource images(File chapter) throws IOException {
+        return chapter.isDirectory() ? new Folder(chapter) : new Archive(new ZipFile(chapter), chapter);
+    }
+
+    /** An EPUB of scans: one image a page. Empty for a book of text. */
+    private static final class Scans extends PageSource {
+        private final EpubBook book;
+
+        Scans(EpubBook book, File file) {
+            super(book.images(), book.pack.rightToLeft, titleOr(book.pack.title, file));
+            this.book = book;
+        }
+
+        private static String titleOr(String title, File file) {
+            return title.isEmpty() ? Shelf.displayName(file) : title;
+        }
+
+        @Override InputStream open(int index) throws IOException {
+            return book.open(pages.get(index));
+        }
+
+        @Override public void close() throws IOException {
+            book.close();
+        }
     }
 
     private static final class Archive extends PageSource {
         private final ZipFile zip;
 
-        Archive(ZipFile zip) {
-            super(names(zip));
+        Archive(ZipFile zip, File file) {
+            super(MangaPages.images(names(zip)), true, Shelf.displayName(file));
             this.zip = zip;
         }
 
@@ -53,7 +88,7 @@ abstract class PageSource implements Closeable {
         private final File folder;
 
         Folder(File folder) {
-            super(names(folder));
+            super(MangaPages.images(names(folder)), true, Shelf.displayName(folder));
             this.folder = folder;
         }
 

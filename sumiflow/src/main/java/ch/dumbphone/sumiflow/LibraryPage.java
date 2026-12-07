@@ -61,7 +61,12 @@ public final class LibraryPage implements ShelfView.Host {
     }
 
     private void openBook(File file) {
-        if (Shelf.isPdf(file)) PdfActivity.open(activity, file); else BookActivity.open(activity, file);
+        if (Shelf.isPdf(file)) PdfActivity.open(activity, file); else openEpub(file);
+    }
+
+    /** An EPUB of scans opens as a manga, page by page; any other is laid out as text. */
+    private void openEpub(File file) {
+        if (Shelf.isImageBook(activity, file)) MangaActivity.open(activity, file); else BookActivity.open(activity, file);
     }
 
     public void showManga() {
@@ -81,6 +86,7 @@ public final class LibraryPage implements ShelfView.Host {
 
     private ShelfItem bookItem(File f) {
         files.put(f.getName(), f);
+        Shelf.isImageBook(activity, f); // known before the tap, which then opens at once
         String[] info = Shelf.titleAndAuthor(activity, f);
         return new ShelfItem(f.getName(), info[0], info.length > 1 ? info[1] : "",
                 Shelving.collection(SumiFiles.books().getPath(), f.getPath()), Shelf.progress(store, f));

@@ -1,14 +1,16 @@
 package ch.dumbphone.sumiflow;
 
 import android.view.KeyEvent;
+import android.view.WindowManager;
 import ch.dumbphone.core.launcher.Swipe;
+import ch.dumbphone.core.reader.Frontlight;
 import ch.dumbphone.ui.ThemedActivity;
 import java.io.Closeable;
 
 /**
  * What the book, manga and PDF screens share: taps on the sides, swipes and the volume keys turn the pages, a tap
- * in the middle opens the menu, the time spent on each page goes to the reading log for Onde's journal, and the
- * open file is closed with the screen. Each screen sets {@link #store} and {@link #key}.
+ * in the middle opens the menu, the time spent on each page goes to the reading log for Onde's journal, SumiFlow's
+ * own light is set on the window, and the open file is closed with the screen. Each screen sets {@link #store} and {@link #key}.
  */
 abstract class ReaderActivity extends ThemedActivity {
     /** Built while the screen is made; its actions run only later. */
@@ -44,6 +46,21 @@ abstract class ReaderActivity extends ThemedActivity {
 
     @Override protected void onShow() {
         clock.restart();
+        useLight(store.frontlight());
+    }
+
+    /** KOReader's « Éclairage »: kept for every book, set on this window only. */
+    public void chooseLight() {
+        FrontlightDialog.show(this, store.frontlight(), light -> {
+            store.saveFrontlight(light);
+            useLight(light);
+        });
+    }
+
+    private void useLight(Frontlight light) {
+        WindowManager.LayoutParams window = getWindow().getAttributes();
+        window.screenBrightness = light.brightness();
+        getWindow().setAttributes(window);
     }
 
     @Override protected void onPause() {

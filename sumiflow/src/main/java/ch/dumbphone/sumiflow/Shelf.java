@@ -7,6 +7,7 @@ import ch.dumbphone.core.reader.KoreaderSidecar;
 import ch.dumbphone.core.reader.MangaPages;
 import ch.dumbphone.ui.Streams;
 import java.io.File;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -29,7 +30,11 @@ final class Shelf {
     }
 
     private static boolean isBook(File f) {
-        return isPdf(f) || endsWith(f, ".epub");
+        return isPdf(f) || isEpub(f);
+    }
+
+    static boolean isEpub(File f) {
+        return endsWith(f, ".epub");
     }
 
     /** A folder of books; KOReader's "Title.sdr" folders and hidden ones are not. */
@@ -101,6 +106,29 @@ final class Shelf {
             cache.edit().putString(key, known).apply();
         }
         return known.split("\t", 2);
+    }
+
+    /**
+     * An EPUB of scans, read as a manga; known once per file, as the answer reads every page. "images2": the answers
+     * kept before SVG pages with a fallback counted were wrong.
+     */
+    static boolean isImageBook(Context context, File book) {
+        return isEpub(book) && knownImageBook(context, book);
+    }
+
+    private static boolean knownImageBook(Context context, File epub) {
+        SharedPreferences cache = context.getSharedPreferences("sumiflow-books", Context.MODE_PRIVATE);
+        String key = "images2|" + epub.getPath() + "|" + epub.lastModified();
+        if (!cache.contains(key)) cache.edit().putBoolean(key, hasImages(epub)).apply();
+        return cache.getBoolean(key, false);
+    }
+
+    private static boolean hasImages(File epub) {
+        try (EpubBook book = EpubBook.open(epub)) {
+            return !book.images().isEmpty();
+        } catch (IOException | RuntimeException unreadable) {
+            return false;
+        }
     }
 
     private static String read(File book) {
